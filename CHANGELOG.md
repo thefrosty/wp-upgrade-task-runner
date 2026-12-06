@@ -49,6 +49,9 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
   CI runs PHPCS on PHP 8.4 & 8.5 and PHPUnit on 8.4.
 
 ### Fixed
+- TypeError on the settings page with exactly one registered task: `do_action()` unwraps a first argument that's
+  an array of one object, so `TAG_SETTINGS_PAGE_LOADED` listeners got the model instead of the array; it's now
+  fired with `do_action_ref_array()` [#107](https://github.com/thefrosty/wp-upgrade-task-runner/issues/107).
 - The "Upgrade Task DB needs to be updated" notice showed on every install (fresh ones included) and clicking it
   did nothing: it showed whenever no DB version was saved, but the upgrade only ran when one *was* saved. It now
   only shows while the option holds v1 entries; otherwise the DB version is recorded quietly. The upgrade keeps

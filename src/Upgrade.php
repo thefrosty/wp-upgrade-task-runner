@@ -20,7 +20,7 @@ use function check_ajax_referer;
 use function class_exists;
 use function count;
 use function current_user_can;
-use function do_action;
+use function do_action_ref_array;
 use function esc_html__;
 use function get_current_user_id;
 use function is_string;
@@ -186,7 +186,9 @@ class Upgrade extends AbstractContainerProvider implements HttpFoundationRequest
      */
     protected function maybeExecute(): void
     {
-        do_action(self::TAG_SETTINGS_PAGE_LOADED, $this->task_loader->getFields(), $this->getRequest());
+        // Not `do_action()`: it unwraps a first argument that's an array of exactly one object (PHP 4 back-compat), so
+        // with a single registered task listeners would get the UpgradeModel instead of the array.
+        do_action_ref_array(self::TAG_SETTINGS_PAGE_LOADED, [$this->task_loader->getFields(), $this->getRequest()]);
         $query = $this->getRequest()->query;
         if (!$query->has(self::NONCE_NAME) || !$query->has(self::REQUEST_ITEM)) {
             return;
