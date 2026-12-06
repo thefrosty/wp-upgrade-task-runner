@@ -68,6 +68,7 @@ abstract class AbstractTaskRunner implements TaskRunnerInterface
      *
      * @param string $class Unused since 3.0.2 (was the cron hook); kept for the interface.
      * @param UpgradeModel $model The task's model.
+     *
      * phpcs:disable SlevomatCodingStandard.Functions.UnusedParameter.UnusedParameter
      */
     public function scheduleEvent(string $class, UpgradeModel $model): void
