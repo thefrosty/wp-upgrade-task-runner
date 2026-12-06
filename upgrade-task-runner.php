@@ -38,6 +38,7 @@ $plugin
     ->add(new DisablePluginUpdateCheck())
     ->add($container->get(ServiceProvider::UPGRADE_PROVIDER))
     ->add($container->get(ServiceProvider::TASK_LOADER))
+    ->add(new Heartbeat($container))
     ->addOnConditionDeferred(
         DispatchTasks::class,
         static fn(): bool => defined('\WP_CLI') && WP_CLI && class_exists('\WP_CLI'),

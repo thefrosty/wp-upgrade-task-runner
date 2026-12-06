@@ -10,6 +10,7 @@ use DateTimeInterface;
 use DateTimeZone;
 use TheFrosty\WpUpgradeTaskRunner\Models\UpgradeModel;
 use TheFrosty\WpUpgradeTaskRunner\Option;
+use TheFrosty\WpUpgradeTaskRunner\Tasks\TaskProgress;
 use WP_CLI\NoOp;
 use function defined;
 use function esc_attr;
@@ -94,6 +95,18 @@ abstract class AbstractTaskRunner implements TaskRunnerInterface
         wp_clear_scheduled_hook($class, [$model]);
         $timestamp = wp_next_scheduled($class, [$model]);
         wp_unschedule_event(is_int($timestamp) ? $timestamp : time(), $class, [$model]);
+    }
+
+    /**
+     * Report a step of a running task. Shown live on the admin page (via the Heartbeat API) when the task was
+     * started from there.
+     * @param UpgradeModel $model The model passed to `dispatch()`.
+     * @param string $message A short description of the current step.
+     * @param int|null $percent Optional. Percent complete (0-100).
+     */
+    protected function reportProgress(UpgradeModel $model, string $message, ?int $percent = null): void
+    {
+        TaskProgress::update($model, $message, $percent);
     }
 
     /**

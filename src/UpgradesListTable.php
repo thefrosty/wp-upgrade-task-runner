@@ -9,6 +9,7 @@ use DateTimeInterface;
 use DateTimeZone;
 use Psr\Container\ContainerInterface;
 use Symfony\Component\HttpFoundation\Request;
+use TheFrosty\WpUpgradeTaskRunner\Models\TaskStatus;
 use TheFrosty\WpUpgradeTaskRunner\Models\UpgradeModel;
 use TheFrosty\WpUpgradeTaskRunner\Models\UpgradeModelFactory;
 use TheFrosty\WpUtilities\Plugin\DefaultServiceProvider;
@@ -30,7 +31,6 @@ use function esc_html__;
 use function esc_html_x;
 use function get_option;
 use function get_user_by;
-use function human_time_diff;
 use function is_array;
 use function mb_strlen;
 use function mb_substr;
@@ -43,7 +43,6 @@ use function strtolower;
 use function usort;
 use function wp_create_nonce;
 use function wp_kses_post;
-use function wp_next_scheduled;
 use function wp_nonce_url;
 use function wp_timezone;
 use function wp_unslash;
@@ -171,14 +170,15 @@ class UpgradesListTable extends WP_List_Table
     {
         $request = $this->getHttpRequest();
         $completed = $this->getCompletedTask($item);
-        // Is the event scheduled? Edge case where someone refreshed before cron has run..
-        $scheduled = wp_next_scheduled($item->getTaskRunner()::class, [$item]);
+        $status = TaskStatus::fromModel($item);
         $nonce_action = $this->getUpgrade()->getNonceKeyValue($item->getTitle());
 
         $actions = match (true) {
-            $scheduled !== false => ['run' => '<a href="javascript:void(0)">Scheduled...</a>'],
+            $status === TaskStatus::Scheduled, $status === TaskStatus::Running => [
+                'run' => sprintf('<a href="javascript:void(0)">%s</a>', esc_html($status->getLabel())),
+            ],
             $request->query->getString(Upgrade::REQUEST_ITEM) === $item->getTitle() => [
-                'run' => '<a href="javascript:void(0)">Running...</a>',
+                'run' => sprintf('<a href="javascript:void(0)">%s</a>', esc_html(TaskStatus::Running->getLabel())),
             ],
             $completed !== null => ['run' => $this->buildCompletedAction($completed)],
             default => [
@@ -336,29 +336,22 @@ data-action="%2$s" data-item="%3$s" data-nonce="%4$s">%5$s</a>',
      */
     private function buildExecuted(UpgradeModel $item): string
     {
-        // Is the event scheduled? Edge case where someone refreshed before cron has run..
-        $scheduled = wp_next_scheduled($item->getTaskRunner()::class, [$item]);
-        if ($scheduled !== false) {
-            return sprintf(
-                '<span class="dashicons dashicons-clock" title="%s %s"></span>',
-                esc_html__('Scheduled for', 'wp-upgrade-task-runner'),
-                esc_attr(human_time_diff($scheduled))
-            );
-        }
-
+        $status = TaskStatus::fromModel($item);
         $completed = $this->getCompletedTask($item);
-        if ($completed === null) {
-            return '<span class="dashicons dashicons-no"></span>';
-        }
+        $title = $completed === null ? $status->getLabel() : sprintf(
+            '%s was run on %s by %s',
+            $item->getTitle(),
+            $completed[Option::SETTING_DATE],
+            $this->getUserLogin($completed[Option::SETTING_USER])
+        );
 
+        // The task key & status let the admin script watch the task's state via the Heartbeat API.
         return sprintf(
-            '<span title="%s" class="dashicons dashicons-yes"></span>',
-            esc_attr(sprintf(
-                '%s was run on %s by %s',
-                $item->getTitle(),
-                $completed[Option::SETTING_DATE],
-                $this->getUserLogin($completed[Option::SETTING_USER])
-            ))
+            '<span class="dashicons %1$s" title="%2$s" data-task-key="%3$s" data-status="%4$s"></span>',
+            esc_attr($status->getIcon()),
+            esc_attr($title),
+            esc_attr(Option::getOptionKey($item)),
+            esc_attr($status->value)
         );
     }
 

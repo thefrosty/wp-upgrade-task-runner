@@ -54,6 +54,23 @@ use TheFrosty\WpUpgradeTaskRunner\Tasks\TaskLoader;
 When a class is added, it needs to have a few pre-defined class values. Both the DATE and TITLE constant are required
 to be unique. These are what registers a one off cron task when manually _running_ the task from the admin page.
 
+### Reporting progress
+
+When a task is run from the admin page, its row shows its status live (scheduled, running, completed) via the
+Heartbeat API. Report each step from `dispatch()` to show it there too:
+
+```php
+public function dispatch(UpgradeModel $model): void
+{
+    foreach ($batches as $index => $batch) {
+        $this->reportProgress($model, \sprintf('Batch %d of %d', $index + 1, \count($batches)), $percent);
+        // ...
+    }
+    $this->clearScheduledEvent(static::class, $model);
+    $this->complete($model);
+}
+```
+
 ### The `TaskLoader`
 
 Add the new class as a property in the `TaskLoader` class and instantiate it in the `register_tasks` method (just like

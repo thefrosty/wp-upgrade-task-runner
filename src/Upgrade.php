@@ -170,7 +170,7 @@ class Upgrade extends AbstractContainerProvider implements HttpFoundationRequest
         wp_register_script(
             self::SCRIPT_HANDLE,
             $this->getPlugin()->getUrl('/assets/upgrades.js'),
-            ['jquery'],
+            ['jquery', 'heartbeat'],
             VERSION,
             ['in_footer' => true]
         );
@@ -193,6 +193,7 @@ class Upgrade extends AbstractContainerProvider implements HttpFoundationRequest
             'wpUpgradeTaskRunner',
             [
                 'currentUserId' => get_current_user_id(),
+                'heartbeatKey' => Heartbeat::DATA_KEY,
                 'nonceKeyName' => self::NONCE_NAME,
             ]
         );
@@ -243,8 +244,11 @@ class Upgrade extends AbstractContainerProvider implements HttpFoundationRequest
 
         $model = $this->triggerTaskRunnerScheduleEvent($request);
         if ($model instanceof UpgradeModel) {
-            $event = wp_get_scheduled_event($model->getTaskRunner()::class, [$model]);
-            wp_send_json_success(['event' => $event]);
+            wp_send_json_success([
+                'event' => wp_get_scheduled_event($model->getTaskRunner()::class, [$model]),
+                'key' => Option::getOptionKey($model),
+                'state' => Heartbeat::getState($model),
+            ]);
         }
 
         wp_send_json_error(['error' => 'cron schedule not set']);

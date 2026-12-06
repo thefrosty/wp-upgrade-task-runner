@@ -21,7 +21,9 @@ class ExampleMigrationTask extends AbstractTaskRunner
     public const DESCRIPTION = 'This is an example upgrade/migration task. It does not do anything 
     except sleep for five seconds before it "completes" its task.';
     public const TITLE = 'Example Migration Task';
-    private const int SLEEP_SECONDS = 5;
+    private const int STEPS = 5;
+    private const int STEP_SECONDS = 1;
+    private const int PERCENT = 100;
 
     /**
      * Dispatch the migration task.
@@ -31,17 +33,26 @@ class ExampleMigrationTask extends AbstractTaskRunner
     public function dispatch(UpgradeModel $model): void
     {
         \error_log(\sprintf('[Migration] %s is running...', self::class));
-        $this->longRunningTask();
+        $this->longRunningTask($model);
         $this->clearScheduledEvent(static::class, $model);
         $this->complete($model);
         \error_log(\sprintf('[Migration] %s completed successfully.', self::class));
     }
 
     /**
-     * Example task that needs to "run".
+     * Example task that needs to "run", reporting each step (shown live on the admin page).
+     *
+     * @param UpgradeModel $model
      */
-    private function longRunningTask(): void
+    private function longRunningTask(UpgradeModel $model): void
     {
-        \sleep(self::SLEEP_SECONDS);
+        for ($step = 1; $step <= self::STEPS; $step++) {
+            $this->reportProgress(
+                $model,
+                \sprintf('Step %d of %d', $step, self::STEPS),
+                \intdiv(($step - 1) * self::PERCENT, self::STEPS)
+            );
+            \sleep(self::STEP_SECONDS);
+        }
     }
 }

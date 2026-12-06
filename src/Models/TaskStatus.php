@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace TheFrosty\WpUpgradeTaskRunner\Models;
 
 use TheFrosty\WpUpgradeTaskRunner\Option;
+use TheFrosty\WpUpgradeTaskRunner\Tasks\TaskProgress;
+use function __;
 use function _get_cron_array;
 use function is_array;
 
@@ -16,6 +18,7 @@ enum TaskStatus: string
 {
     case Pending = 'pending';
     case Scheduled = 'scheduled';
+    case Running = 'running';
     case Completed = 'completed';
 
     /**
@@ -29,7 +32,39 @@ enum TaskStatus: string
             return self::Completed;
         }
 
+        if (TaskProgress::get($model) !== null) {
+            return self::Running;
+        }
+
         return self::isScheduled($model->getTaskRunner()::class) ? self::Scheduled : self::Pending;
+    }
+
+    /**
+     * Get the label shown for the status.
+     * @return string
+     */
+    public function getLabel(): string
+    {
+        return match ($this) {
+            self::Pending => __('Pending', 'wp-upgrade-task-runner'),
+            self::Scheduled => __('Scheduled…', 'wp-upgrade-task-runner'),
+            self::Running => __('Running…', 'wp-upgrade-task-runner'),
+            self::Completed => __('Completed', 'wp-upgrade-task-runner'),
+        };
+    }
+
+    /**
+     * Get the dashicon class(es) for the status.
+     * @return string
+     */
+    public function getIcon(): string
+    {
+        return match ($this) {
+            self::Pending => 'dashicons-no',
+            self::Scheduled => 'dashicons-clock',
+            self::Running => 'dashicons-update spin',
+            self::Completed => 'dashicons-yes',
+        };
     }
 
     /**
