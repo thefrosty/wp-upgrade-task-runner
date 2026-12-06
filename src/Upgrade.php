@@ -8,7 +8,7 @@ use Psr\Container\ContainerInterface;
 use Symfony\Component\HttpFoundation\ParameterBag;
 use TheFrosty\WpUpgradeTaskRunner\Models\UpgradeModel;
 use TheFrosty\WpUpgradeTaskRunner\Tasks\TaskLoader;
-use TheFrosty\WpUtilities\Plugin\AbstractHookProvider;
+use TheFrosty\WpUtilities\Plugin\AbstractContainerProvider;
 use TheFrosty\WpUtilities\Plugin\HttpFoundationRequestInterface;
 use TheFrosty\WpUtilities\Plugin\HttpFoundationRequestTrait;
 use function __;
@@ -45,7 +45,7 @@ use const ABSPATH;
  * Class Upgrade
  * @package TheFrosty\WpUpgradeTaskRunner
  */
-class Upgrade extends AbstractHookProvider implements HttpFoundationRequestInterface
+class Upgrade extends AbstractContainerProvider implements HttpFoundationRequestInterface
 {
 
     use HttpFoundationRequestTrait;
@@ -84,10 +84,11 @@ class Upgrade extends AbstractHookProvider implements HttpFoundationRequestInter
 
     /**
      * Upgrade constructor.
-     * @param ContainerInterface $container
+     * @param ContainerInterface $container The container is required: it provides the TaskLoader.
      */
-    public function __construct(private readonly ContainerInterface $container)
+    public function __construct(ContainerInterface $container)
     {
+        parent::__construct($container);
         $this->task_loader = $container->get(ServiceProvider::TASK_LOADER);
     }
 
@@ -129,7 +130,7 @@ class Upgrade extends AbstractHookProvider implements HttpFoundationRequestInter
         if (!class_exists('WP_List_Table')) {
             require_once ABSPATH . 'wp-admin/includes/class-wp-list-table.php';
         }
-        $this->list_table = new UpgradesListTable($this->container);
+        $this->list_table = new UpgradesListTable($this->getContainer());
         $settings_page = add_dashboard_page(
             esc_html__('Data Migration &amp; Upgrade Tasks', 'wp-upgrade-task-runner'),
             sprintf(__('Migration Tasks %s', 'wp-upgrade-task-runner'), $this->getUpgradeCountHtml()),
