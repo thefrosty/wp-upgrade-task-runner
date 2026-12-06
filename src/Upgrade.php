@@ -170,7 +170,7 @@ class Upgrade extends AbstractContainerProvider implements HttpFoundationRequest
         wp_register_script(
             self::SCRIPT_HANDLE,
             $this->getPlugin()->getUrl('/assets/upgrades.js'),
-            ['jquery', 'heartbeat'],
+            ['heartbeat', 'wp-hooks'],
             VERSION,
             ['in_footer' => true]
         );

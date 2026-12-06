@@ -1,135 +1,69 @@
-/* global jQuery, wp, wpUpgradeTaskRunner */
-(function ($) {
+/* global wp, wpUpgradeTaskRunner */
+(function () {
   'use strict'
 
+  const HOOK_NAMESPACE = 'wp-upgrade-task-runner'
   const STATUS_COMPLETED = 'completed'
   const STATUS_PENDING = 'pending'
   const WATCH_STATUSES = ['scheduled', 'running']
-  const ICON_CLASSES = 'dashicons-no dashicons-clock dashicons-update dashicons-yes spin'
+  const ICON_CLASSES = ['dashicons-no', 'dashicons-clock', 'dashicons-update', 'dashicons-yes', 'spin']
+  const ICON_WORKING = ['dashicons-update', 'spin']
+  const ICON_FAILED = ['dashicons-no']
 
-  const component = {
-    settings: {
-      currentUserId: 0,
-      heartbeatKey: '',
-      nonceKeyName: ''
-    },
-    // Option keys of the tasks whose state is polled via the Heartbeat API.
-    watching: new Set()
+  const settings = {
+    currentUserId: 0,
+    heartbeatKey: '',
+    nonceKeyName: '',
+    ...(typeof wpUpgradeTaskRunner !== 'undefined' ? wpUpgradeTaskRunner : {})
   }
 
-  if (typeof wpUpgradeTaskRunner !== 'undefined') {
-    $.extend(component.settings, wpUpgradeTaskRunner)
-  }
+  // Option keys of the tasks whose state is polled via the Heartbeat API.
+  const watching = new Set()
 
   /**
-   * Init component.
-   */
-  component.init = function () {
-    $(function () {
-      $(document).on('click', 'a.wp-upgrade-task-runner-item', function (e) {
-        // The link's inline `confirm()` prevents the default action when it's cancelled.
-        if (!e.isDefaultPrevented()) {
-          component.submitTaskRunner($(this))
-        }
-        e.preventDefault()
-      })
-
-      // Watch tasks that were already scheduled or running when the page loaded.
-      $('[data-task-key]').each(function () {
-        if (WATCH_STATUSES.includes($(this).data('status'))) {
-          component.watch($(this).data('task-key'))
-        }
-      })
-
-      $(document)
-        .on('heartbeat-send', component.heartbeatSend)
-        .on('heartbeat-tick', component.heartbeatTick)
-    })
-  }
-
-  /**
-   * Submit the task via AJAX.
-   * @param {jQuery} element
-   */
-  component.submitTaskRunner = function (element) {
-    const data = {
-      action: element.data('action'),
-      item: element.data('item'),
-      userId: component.settings.currentUserId
-    }
-    data[component.settings.nonceKeyName] = element.data('nonce')
-
-    const icon = element.closest('tr').find('[data-task-key]')
-    icon.removeClass(ICON_CLASSES).addClass('dashicons-update spin')
-
-    $.ajax({
-      type: 'POST',
-      data,
-      dataType: 'json',
-      url: window.ajaxurl
-    }).done(function (response) {
-      if (response.success) {
-        component.render(response.data.key, response.data.state)
-        component.watch(response.data.key)
-        return
-      }
-      icon.removeClass(ICON_CLASSES).addClass('dashicons-no')
-      element.after(' <span class="error">' + component.escape(response.data?.error ?? '') + '</span>')
-    }).fail(function () {
-      icon.removeClass(ICON_CLASSES).addClass('dashicons-no')
-      element.after(' <span class="error">An unknown error occurred.</span>')
-    })
-  }
-
-  /**
-   * Start watching a task, and speed up the Heartbeat while anything is watched.
+   * Get a task's "executed" icon by its option key.
    * @param {string} key
+   * @return {?HTMLElement}
    */
-  component.watch = function (key) {
-    component.watching.add(key)
-    component.setInterval()
+  const getIcon = (key) => document.querySelector(`[data-task-key="${CSS.escape(key)}"]`)
+
+  /**
+   * Replace an icon's status classes.
+   * @param {?HTMLElement} icon
+   * @param {string[]} classes
+   */
+  const setIconClasses = (icon, classes) => {
+    icon?.classList.remove(...ICON_CLASSES)
+    icon?.classList.add(...classes)
+  }
+
+  /**
+   * Show an error next to the Run link.
+   * @param {HTMLElement} link
+   * @param {string} message
+   */
+  const showError = (link, message) => {
+    const error = document.createElement('span')
+    error.className = 'error'
+    error.textContent = ` ${message}`
+    link.after(error)
   }
 
   /**
    * Fast heartbeats (every 5 seconds) while a task is watched, otherwise back to the default.
    * WordPress reverts "fast" after 2.5 minutes, so it's re-applied on every tick.
    */
-  component.setInterval = function () {
-    if (typeof wp === 'undefined' || !wp.heartbeat) {
-      return
-    }
-    wp.heartbeat.interval(component.watching.size > 0 ? 'fast' : 'standard')
+  const setHeartbeatInterval = () => {
+    window.wp?.heartbeat?.interval(watching.size > 0 ? 'fast' : 'standard')
   }
 
   /**
-   * Send the watched task keys with the heartbeat.
-   * @param {Event} e
-   * @param {object} data
+   * Start watching a task.
+   * @param {string} key
    */
-  component.heartbeatSend = function (e, data) {
-    if (component.watching.size > 0) {
-      data[component.settings.heartbeatKey] = Array.from(component.watching)
-    }
-  }
-
-  /**
-   * Render the watched tasks' state from the heartbeat response; stop watching finished tasks.
-   * @param {Event} e
-   * @param {object} data
-   */
-  component.heartbeatTick = function (e, data) {
-    const states = data[component.settings.heartbeatKey]
-    if (!states) {
-      return
-    }
-
-    $.each(states, function (key, state) {
-      component.render(key, state)
-      if (!WATCH_STATUSES.includes(state.status)) {
-        component.watching.delete(key)
-      }
-    })
-    component.setInterval()
+  const watch = (key) => {
+    watching.add(key)
+    setHeartbeatInterval()
   }
 
   /**
@@ -137,42 +71,129 @@
    * @param {string} key The task's option key.
    * @param {{status: string, label: string, icon: string, message: string, percent: ?number}} state
    */
-  component.render = function (key, state) {
-    const icon = $('[data-task-key="' + key + '"]')
-    const row = icon.closest('tr')
-    let text = state.label
+  const render = (key, state) => {
+    const icon = getIcon(key)
+    if (!icon) {
+      return
+    }
 
+    let text = state.label
     if (state.message) {
-      text += ' ' + state.message
+      text += ` ${state.message}`
     }
     if (state.percent !== null && state.percent !== undefined) {
-      text += ' (' + state.percent + '%)'
+      text += ` (${state.percent}%)`
     }
 
-    icon.removeClass(ICON_CLASSES)
-      .addClass(state.icon)
-      .attr('title', text)
-      .attr('data-status', state.status)
-      .data('status', state.status)
+    setIconClasses(icon, state.icon.split(' '))
+    icon.title = text
+    icon.dataset.status = state.status
 
     // A completed task's full row action (date & user) needs the server render; a pending task (one that
     // failed while running) gets its Run link back on reload.
     if (state.status === STATUS_COMPLETED || state.status === STATUS_PENDING) {
       text += ' — reload the page for details.'
     }
-    row.find('.row-actions .run').html(
-      '<a href="javascript:void(0)">' + component.escape(text) + '</a>'
-    )
+
+    const action = icon.closest('tr')?.querySelector('.row-actions .run')
+    if (action) {
+      const link = document.createElement('a')
+      link.href = 'javascript:void(0)'
+      link.textContent = text
+      action.replaceChildren(link)
+    }
   }
 
   /**
-   * Escape text for HTML.
-   * @param {string} text
-   * @return {string}
+   * Schedule the task via AJAX.
+   * @param {HTMLAnchorElement} link
    */
-  component.escape = function (text) {
-    return $('<div>').text(text).html()
+  const submitTaskRunner = async (link) => {
+    const icon = link.closest('tr')?.querySelector('[data-task-key]')
+    const body = new URLSearchParams({
+      action: link.dataset.action,
+      item: link.dataset.item,
+      userId: settings.currentUserId,
+      [settings.nonceKeyName]: link.dataset.nonce
+    })
+
+    setIconClasses(icon, ICON_WORKING)
+
+    try {
+      const response = await fetch(window.ajaxurl, { method: 'POST', body, credentials: 'same-origin' })
+      const json = await response.json()
+      if (json.success) {
+        render(json.data.key, json.data.state)
+        watch(json.data.key)
+        return
+      }
+      setIconClasses(icon, ICON_FAILED)
+      showError(link, json.data?.error ?? '')
+    } catch {
+      setIconClasses(icon, ICON_FAILED)
+      showError(link, 'An unknown error occurred.')
+    }
   }
 
-  component.init()
-})(jQuery)
+  /**
+   * Send the watched task keys with the heartbeat.
+   * @param {object} data Heartbeat data (sent after the actions run).
+   */
+  const heartbeatSend = (data) => {
+    if (watching.size > 0) {
+      data[settings.heartbeatKey] = Array.from(watching)
+    }
+  }
+
+  /**
+   * Render the watched tasks' state from the heartbeat response; stop watching finished tasks.
+   * @param {object} response
+   */
+  const heartbeatTick = (response) => {
+    const states = response?.[settings.heartbeatKey]
+    if (!states) {
+      return
+    }
+
+    Object.entries(states).forEach(([key, state]) => {
+      render(key, state)
+      if (!WATCH_STATUSES.includes(state.status)) {
+        watching.delete(key)
+      }
+    })
+    setHeartbeatInterval()
+  }
+
+  /**
+   * Init.
+   */
+  const init = () => {
+    document.addEventListener('click', (e) => {
+      const link = e.target.closest('a.wp-upgrade-task-runner-item')
+      if (!link) {
+        return
+      }
+      // The link's inline `confirm()` prevents the default action when it's cancelled.
+      if (!e.defaultPrevented) {
+        submitTaskRunner(link)
+      }
+      e.preventDefault()
+    })
+
+    // Watch tasks that were already scheduled or running when the page loaded.
+    document.querySelectorAll('[data-task-key]').forEach((icon) => {
+      if (WATCH_STATUSES.includes(icon.dataset.status)) {
+        watch(icon.dataset.taskKey)
+      }
+    })
+
+    wp.hooks.addAction('heartbeat.send', HOOK_NAMESPACE, heartbeatSend)
+    wp.hooks.addAction('heartbeat.tick', HOOK_NAMESPACE, heartbeatTick)
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init)
+  } else {
+    init()
+  }
+})()

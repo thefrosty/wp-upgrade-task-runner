@@ -32,15 +32,13 @@ class Heartbeat extends AbstractContainerProvider
     public const string FIELD_ICON = 'icon';
     public const string FIELD_MESSAGE = 'message';
     public const string FIELD_PERCENT = 'percent';
-    private const int ARG_COUNT = 2;
-    private const int PRIORITY = 10;
 
     /**
      * Add class hooks.
      */
     public function addHooks(): void
     {
-        $this->addFilter('heartbeat_received', [$this, 'heartbeatReceived'], self::PRIORITY, self::ARG_COUNT);
+        $this->addFilter('heartbeat_received', [$this, 'heartbeatReceived'], 10, 2);
     }
 
     /**

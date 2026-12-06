@@ -28,6 +28,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
   scheduled to running to completed, without a reload. Tasks can report their steps with
   `AbstractTaskRunner::reportProgress($model, $message, $percent)`
   [#8](https://github.com/thefrosty/wp-upgrade-task-runner/issues/8).
+- `assets/upgrades.js` is plain JavaScript (no jQuery); it uses `fetch()` and the Heartbeat's `wp.hooks` actions.
 
 ### Changed
 - Code updated to PHP 8.4: typed class constants, constructor property promotion, `readonly` properties,
