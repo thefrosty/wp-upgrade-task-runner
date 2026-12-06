@@ -160,10 +160,6 @@ class UpgradeTest extends WpUnitTestCase
 
         $this->markTestIncomplete('This test has not been fixed yet.');
         $this->assertTrue(
-            \wp_script_is('upgrade-task-runner-dialog', 'registered'),
-            'Upgrade Task Runner Dialog JS not registered'
-        );
-        $this->assertTrue(
             \wp_script_is('upgrade-task-runner', 'registered'),
             'Upgrade Task Runner JS not registered'
         );

@@ -62,7 +62,6 @@ class Upgrade extends AbstractContainerProvider implements HttpFoundationRequest
     public const string REQUEST_USER_ID = 'userId';
     private const string NONCE_KEY = 'task_runner_migration_upgrades_nonce_%s';
     private const string SCRIPT_HANDLE = 'upgrade-task-runner';
-    private const string SCRIPT_HANDLE_DIALOG = 'upgrade-task-runner-dialog';
 
     /**
      * UpgradesListTable object.
@@ -150,8 +149,8 @@ class Upgrade extends AbstractContainerProvider implements HttpFoundationRequest
     }
 
     /**
-     * Enqueue our dialog script and style so we can enable dialog popups on the upgrade/migration
-     * page when a tasks description length is too long.
+     * Enqueue the settings page script & style: running tasks, their live status (Heartbeat) and the native
+     * `<dialog>` popups for long task descriptions.
      * @param string $hook_suffix Admin page suffix.
      */
     protected function enqueueScripts(string $hook_suffix): void
@@ -161,38 +160,21 @@ class Upgrade extends AbstractContainerProvider implements HttpFoundationRequest
         }
 
         wp_register_script(
-            self::SCRIPT_HANDLE_DIALOG,
-            $this->getPlugin()->getUrl('/assets/dialog.js'),
-            ['jquery', 'jquery-ui-core', 'jquery-ui-dialog'],
-            VERSION,
-            ['in_footer' => true]
-        );
-        wp_register_script(
             self::SCRIPT_HANDLE,
             $this->getPlugin()->getUrl('/assets/upgrades.js'),
-            ['jquery'],
+            ['heartbeat', 'wp-hooks'],
             VERSION,
             ['in_footer' => true]
         );
         wp_register_style(self::SCRIPT_HANDLE, $this->getPlugin()->getUrl('/assets/upgrades.css'), [], VERSION);
-        wp_enqueue_style('wp-jquery-ui-dialog');
         wp_enqueue_style(self::SCRIPT_HANDLE);
-        wp_enqueue_script(self::SCRIPT_HANDLE_DIALOG);
-        wp_localize_script(
-            self::SCRIPT_HANDLE_DIALOG,
-            'wpUpgradeTaskRunnerDialog',
-            [
-                'i18n' => [
-                    'title' => esc_html__('Migrations &amp; Upgrades', 'wp-upgrade-task-runner'),
-                ],
-            ]
-        );
         wp_enqueue_script(self::SCRIPT_HANDLE);
         wp_localize_script(
             self::SCRIPT_HANDLE,
             'wpUpgradeTaskRunner',
             [
                 'currentUserId' => get_current_user_id(),
+                'heartbeatKey' => Heartbeat::DATA_KEY,
                 'nonceKeyName' => self::NONCE_NAME,
             ]
         );
@@ -243,8 +225,11 @@ class Upgrade extends AbstractContainerProvider implements HttpFoundationRequest
 
         $model = $this->triggerTaskRunnerScheduleEvent($request);
         if ($model instanceof UpgradeModel) {
-            $event = wp_get_scheduled_event($model->getTaskRunner()::class, [$model]);
-            wp_send_json_success(['event' => $event]);
+            wp_send_json_success([
+                'event' => wp_get_scheduled_event($model->getTaskRunner()::class, [$model]),
+                'key' => Option::getOptionKey($model),
+                'state' => Heartbeat::getState($model),
+            ]);
         }
 
         wp_send_json_error(['error' => 'cron schedule not set']);

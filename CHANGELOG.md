@@ -24,6 +24,13 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 ### Added
 - CLI: `wp upgrade-task-runner list` lists the registered tasks with their status (`--status`, `--fields`,
   `--format`) [#85](https://github.com/thefrosty/wp-upgrade-task-runner/issues/85).
+- Live task status on the admin page via the Heartbeat API: a scheduled task's row updates as it goes from
+  scheduled to running to completed, without a reload. Tasks can report their steps with
+  `AbstractTaskRunner::reportProgress($model, $message, $percent)`
+  [#8](https://github.com/thefrosty/wp-upgrade-task-runner/issues/8).
+- `assets/upgrades.js` is plain JavaScript (no jQuery); it uses `fetch()` and the Heartbeat's `wp.hooks` actions.
+- Long task descriptions open in a native `<dialog>`; `assets/dialog.js` and the jQuery UI Dialog dependency are
+  removed. Descriptions are now escaped (`wp_kses_post()`; the shortened preview is plain text).
 
 ### Changed
 - Code updated to PHP 8.4: typed class constants, constructor property promotion, `readonly` properties,
@@ -35,6 +42,8 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
   CI runs PHPCS on PHP 8.4 & 8.5 and PHPUnit on 8.4.
 
 ### Fixed
+- The admin page never showed a task as scheduled after a reload (the scheduled check didn't match the event's
+  args).
 - AJAX "Run" requests never verified their nonce (the check was inverted and read the wrong request key).
 - `wp_register_style()` was passed `VERSION` as its dependencies array.
 - Completed tasks were still hooked to their cron event (`array_key_exists()` on a list of class names).

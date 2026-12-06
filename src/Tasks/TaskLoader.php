@@ -130,6 +130,7 @@ class TaskLoader implements IteratorAggregate, WpHooksInterface
     /**
      * Create the action listener for all tasks based on their class name to dispatch their
      * actions. Be sure that no tasks which have been saved into the DB run again.
+     * While a task's cron event runs it's tracked in `TaskProgress`, so the admin page can show it as running.
      */
     protected function registerTasksListeners(): void
     {
@@ -140,7 +141,14 @@ class TaskLoader implements IteratorAggregate, WpHooksInterface
                 continue;
             }
 
-            add_action($tag, [$task_runner, 'dispatch']);
+            add_action($tag, static function (UpgradeModel $model) use ($task_runner): void {
+                TaskProgress::start($model);
+                try {
+                    $task_runner->dispatch($model);
+                } finally {
+                    TaskProgress::clear($model);
+                }
+            });
         }
     }
 
