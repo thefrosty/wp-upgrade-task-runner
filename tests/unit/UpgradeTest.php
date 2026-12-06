@@ -5,7 +5,18 @@ declare(strict_types=1);
 namespace TheFrosty\Tests\WpUpgradeTaskRunner;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use Symfony\Component\HttpFoundation\Request;
+use TheFrosty\WpUpgradeTaskRunner\Models\UpgradeModel;
+use TheFrosty\WpUpgradeTaskRunner\ServiceProvider;
+use TheFrosty\WpUpgradeTaskRunner\Tasks\ExampleMigrationTask;
+use TheFrosty\WpUpgradeTaskRunner\Tasks\TaskLoader;
 use TheFrosty\WpUpgradeTaskRunner\Upgrade;
+use TheFrosty\WpUpgradeTaskRunner\Upgrade\DbUpgrade;
+use function add_action;
+use function add_filter;
+use function delete_option;
+use function remove_all_actions;
+use function remove_all_filters;
 
 /**
  * Class UpgradeTest
@@ -167,6 +178,47 @@ class UpgradeTest extends WpUnitTestCase
             \wp_style_is('upgrade-task-runner', 'registered'),
             'Upgrade Task Runner CSS not registered'
         );
+    }
+
+    /**
+     * With a single registered task, `TAG_SETTINGS_PAGE_LOADED` listeners still get an array of models.
+     * `do_action()` would unwrap an array holding exactly one object, so `DbUpgrade::maybeRunUpgrade(array)` threw a
+     * TypeError (#107).
+     */
+    public function testSettingsPageLoadedWithOneTask(): void
+    {
+        $task_loader = $this->container->get(ServiceProvider::TASK_LOADER);
+        $this->assertInstanceOf(TaskLoader::class, $task_loader);
+        add_filter(TaskLoader::REGISTER_TASKS_TAG, static fn(array $tasks): array => [
+            ...$tasks,
+            new ExampleMigrationTask(),
+        ]);
+        $this->getReflection($task_loader)->getMethod('registerTasks')->invoke($task_loader);
+        $task_loader->registerFields();
+        $this->assertCount(1, $task_loader->getFields());
+
+        $received = null;
+        add_action(
+            Upgrade::TAG_SETTINGS_PAGE_LOADED,
+            static function (mixed $models) use (&$received): void {
+                $received = $models;
+            }
+        );
+        (new DbUpgrade())->addHooks();
+        $this->upgrade->setRequest(new Request());
+
+        try {
+            $this->getReflection($this->upgrade)->getMethod('maybeExecute')->invoke($this->upgrade);
+        } finally {
+            remove_all_actions(Upgrade::TAG_SETTINGS_PAGE_LOADED);
+            remove_all_actions(Upgrade::UPGRADES_LIST_TABLE_ACTION);
+            remove_all_filters(TaskLoader::REGISTER_TASKS_TAG);
+            delete_option(Upgrade::OPTION_NAME . '_version');
+        }
+
+        $this->assertIsArray($received);
+        $this->assertCount(1, $received);
+        $this->assertContainsOnlyInstancesOf(UpgradeModel::class, $received);
     }
 
     /**
