@@ -45,6 +45,7 @@ enum TaskStatus: string
      */
     public function getLabel(): string
     {
+        // phpcs:ignore PHPCompatibility.Variables.ForbiddenThisUseContexts -- PHPCompatibility 9.3 predates enums.
         return match ($this) {
             self::Pending => __('Pending', 'wp-upgrade-task-runner'),
             self::Scheduled => __('Scheduled…', 'wp-upgrade-task-runner'),
@@ -59,6 +60,7 @@ enum TaskStatus: string
      */
     public function getIcon(): string
     {
+        // phpcs:ignore PHPCompatibility.Variables.ForbiddenThisUseContexts -- PHPCompatibility 9.3 predates enums.
         return match ($this) {
             self::Pending => 'dashicons-no',
             self::Scheduled => 'dashicons-clock',
