@@ -1,66 +1,95 @@
-<?php declare(strict_types=1);
+<?php
+
+declare(strict_types=1);
 
 namespace TheFrosty\WpUpgradeTaskRunner;
 
-use Pimple\Container;
+use Psr\Container\ContainerInterface;
 use Symfony\Component\HttpFoundation\ParameterBag;
 use TheFrosty\WpUpgradeTaskRunner\Models\UpgradeModel;
-use TheFrosty\WpUtilities\Plugin\AbstractHookProvider;
+use TheFrosty\WpUpgradeTaskRunner\Tasks\TaskLoader;
+use TheFrosty\WpUtilities\Plugin\AbstractContainerProvider;
 use TheFrosty\WpUtilities\Plugin\HttpFoundationRequestInterface;
 use TheFrosty\WpUtilities\Plugin\HttpFoundationRequestTrait;
+use function __;
+use function absint;
+use function add_dashboard_page;
+use function apply_filters;
+use function array_find;
+use function check_ajax_referer;
+use function class_exists;
+use function count;
+use function current_user_can;
+use function do_action;
+use function esc_html__;
+use function get_current_user_id;
+use function is_string;
+use function number_format_i18n;
+use function rawurldecode;
+use function remove_query_arg;
+use function sanitize_title_with_dashes;
+use function sprintf;
+use function wp_enqueue_script;
+use function wp_enqueue_style;
+use function wp_get_scheduled_event;
+use function wp_localize_script;
+use function wp_register_script;
+use function wp_register_style;
+use function wp_safe_redirect;
+use function wp_send_json_error;
+use function wp_send_json_success;
+use function wp_verify_nonce;
+use const ABSPATH;
 
 /**
  * Class Upgrade
  * @package TheFrosty\WpUpgradeTaskRunner
  */
-class Upgrade extends AbstractHookProvider implements HttpFoundationRequestInterface
+class Upgrade extends AbstractContainerProvider implements HttpFoundationRequestInterface
 {
 
     use HttpFoundationRequestTrait;
 
-    public const AJAX_ACTION = 'wp_upgrade_schedule_task_event';
-    public const UPGRADES_LIST_TABLE_ACTION = 'wp_upgrade_task_runner_screen';
-    public const MENU_SLUG = 'upgrade-task-runner';
-    public const NONCE_NAME = '_task_runner_execute_nonce';
-    public const OPTION_NAME = 'wp_upgrade_task_runner';
-    private const NONCE_KEY = 'task_runner_migration_upgrades_nonce_%s';
-    public const TAG_SETTINGS_PAGE_LOADED = 'wp_upgrade_task_runner/settings_page_loaded';
-    public const TAG_VIEW_SETTINGS_PAGE_CAP = 'wp_upgrade_task_runner/view_settings_page_cap';
-    public const TAG_UPGRADE_TASKS_CAP = 'wp_upgrade_task_runner/upgrade_tasks_cap';
-
-
-    /**
-     * Container object.
-     * @var Container $container
-     */
-    private $container;
+    public const string AJAX_ACTION = 'wp_upgrade_schedule_task_event';
+    public const string UPGRADES_LIST_TABLE_ACTION = 'wp_upgrade_task_runner_screen';
+    public const string MENU_SLUG = 'upgrade-task-runner';
+    public const string NONCE_NAME = '_task_runner_execute_nonce';
+    public const string OPTION_NAME = 'wp_upgrade_task_runner';
+    public const string TAG_SETTINGS_PAGE_LOADED = 'wp_upgrade_task_runner/settings_page_loaded';
+    public const string TAG_VIEW_SETTINGS_PAGE_CAP = 'wp_upgrade_task_runner/view_settings_page_cap';
+    public const string TAG_UPGRADE_TASKS_CAP = 'wp_upgrade_task_runner/upgrade_tasks_cap';
+    public const string REQUEST_ITEM = 'item';
+    public const string REQUEST_USER_ID = 'userId';
+    private const string NONCE_KEY = 'task_runner_migration_upgrades_nonce_%s';
+    private const string SCRIPT_HANDLE = 'upgrade-task-runner';
+    private const string SCRIPT_HANDLE_DIALOG = 'upgrade-task-runner-dialog';
 
     /**
      * UpgradesListTable object.
-     * @var UpgradesListTable $list_table
+     * @var UpgradesListTable|null $list_table
      */
-    private $list_table;
+    private ?UpgradesListTable $list_table = null;
 
     /**
-     * Settings page ID.
-     * @var string $settings_page
+     * Settings page ID (hook suffix), or null when the current user can't view the page.
+     * @var string|null $settings_page
      */
-    private $settings_page;
+    private ?string $settings_page = null;
 
     /**
      * TaskLoader object.
-     * @var Tasks\TaskLoader $task_loader
+     * @var TaskLoader $task_loader
      */
-    private $task_loader;
+    private readonly TaskLoader $task_loader;
 
     /**
      * Upgrade constructor.
-     * @param Container $container
+     * @param ContainerInterface $container The container is required: it provides the TaskLoader.
      */
-    public function __construct(Container $container)
+    public function __construct(ContainerInterface $container)
     {
-        $this->container = $container;
-        $this->task_loader = $container[ServiceProvider::TASK_LOADER];
+        parent::__construct($container);
+        $this->task_loader = $container->get(ServiceProvider::TASK_LOADER);
     }
 
     /**
@@ -80,14 +109,14 @@ class Upgrade extends AbstractHookProvider implements HttpFoundationRequestInter
      */
     public function getNonceKeyValue(string $title): string
     {
-        return \sprintf(self::NONCE_KEY, \sanitize_title_with_dashes($title));
+        return sprintf(self::NONCE_KEY, sanitize_title_with_dashes($title));
     }
 
     /**
      * Get the UpgradesListTable object.
-     * @return UpgradesListTable
+     * @return UpgradesListTable|null
      */
-    public function getListTable(): UpgradesListTable
+    public function getListTable(): ?UpgradesListTable
     {
         return $this->list_table;
     }
@@ -98,25 +127,26 @@ class Upgrade extends AbstractHookProvider implements HttpFoundationRequestInter
      */
     protected function addDashboardPage(): void
     {
-        if (!\class_exists('WP_List_Table')) {
-            require_once \ABSPATH . 'wp-admin/includes/class-wp-list-table.php';
+        if (!class_exists('WP_List_Table')) {
+            require_once ABSPATH . 'wp-admin/includes/class-wp-list-table.php';
         }
-        $this->list_table = new UpgradesListTable($this->container);
-        $this->settings_page = \add_dashboard_page(
-            \esc_html__('Data Migration &amp; Upgrade Tasks', 'wp-upgrade-task-runner'),
-            \sprintf(\__('Migration Tasks %s', 'wp-upgrade-task-runner'), $this->getUpgradeCountHtml()),
-            \apply_filters(self::TAG_VIEW_SETTINGS_PAGE_CAP, 'list_users'),
+        $this->list_table = new UpgradesListTable($this->getContainer());
+        $settings_page = add_dashboard_page(
+            esc_html__('Data Migration &amp; Upgrade Tasks', 'wp-upgrade-task-runner'),
+            sprintf(__('Migration Tasks %s', 'wp-upgrade-task-runner'), $this->getUpgradeCountHtml()),
+            apply_filters(self::TAG_VIEW_SETTINGS_PAGE_CAP, 'list_users'),
             self::MENU_SLUG,
             function (): void {
                 include $this->getPlugin()->getPath('/views/wp-admin/settings-pages/upgrades.php');
             }
         );
-        if (!\is_string($this->settings_page)) {
+        if (!is_string($settings_page)) {
             return;
         }
 
-        $this->task_loader->registerScreenId($this->settings_page);
-        $this->addAction('load-' . $this->settings_page, [$this, 'maybeExecute']);
+        $this->settings_page = $settings_page;
+        $this->task_loader->registerScreenId($settings_page);
+        $this->addAction('load-' . $settings_page, [$this, 'maybeExecute']);
     }
 
     /**
@@ -130,50 +160,39 @@ class Upgrade extends AbstractHookProvider implements HttpFoundationRequestInter
             return;
         }
 
-        \wp_register_script(
-            'upgrade-task-runner-dialog',
+        wp_register_script(
+            self::SCRIPT_HANDLE_DIALOG,
             $this->getPlugin()->getUrl('/assets/dialog.js'),
-            [
-                'jquery',
-                'jquery-ui-core',
-                'jquery-ui-dialog',
-            ],
-            VERSION, // phpcs:ignore
-            true
+            ['jquery', 'jquery-ui-core', 'jquery-ui-dialog'],
+            VERSION,
+            ['in_footer' => true]
         );
-        \wp_register_script(
-            'upgrade-task-runner',
+        wp_register_script(
+            self::SCRIPT_HANDLE,
             $this->getPlugin()->getUrl('/assets/upgrades.js'),
-            [
-                'jquery',
-            ],
-            VERSION, // phpcs:ignore
-            true
+            ['jquery'],
+            VERSION,
+            ['in_footer' => true]
         );
-        \wp_register_style(
-            'upgrade-task-runner',
-            $this->getPlugin()->getUrl('/assets/upgrades.css'),
-            VERSION, // phpcs:ignore
-            null
-        );
-        \wp_enqueue_style('wp-jquery-ui-dialog');
-        \wp_enqueue_style('upgrade-task-runner');
-        \wp_enqueue_script('upgrade-task-runner-dialog');
-        \wp_localize_script(
-            'upgrade-task-runner-dialog',
+        wp_register_style(self::SCRIPT_HANDLE, $this->getPlugin()->getUrl('/assets/upgrades.css'), [], VERSION);
+        wp_enqueue_style('wp-jquery-ui-dialog');
+        wp_enqueue_style(self::SCRIPT_HANDLE);
+        wp_enqueue_script(self::SCRIPT_HANDLE_DIALOG);
+        wp_localize_script(
+            self::SCRIPT_HANDLE_DIALOG,
             'wpUpgradeTaskRunnerDialog',
             [
                 'i18n' => [
-                    'title' => \esc_html__('Migrations &amp; Upgrades', 'wp-upgrade-task-runner'),
+                    'title' => esc_html__('Migrations &amp; Upgrades', 'wp-upgrade-task-runner'),
                 ],
             ]
         );
-        \wp_enqueue_script('upgrade-task-runner');
-        \wp_localize_script(
-            'upgrade-task-runner',
+        wp_enqueue_script(self::SCRIPT_HANDLE);
+        wp_localize_script(
+            self::SCRIPT_HANDLE,
             'wpUpgradeTaskRunner',
             [
-                'currentUserId' => \get_current_user_id(),
+                'currentUserId' => get_current_user_id(),
                 'nonceKeyName' => self::NONCE_NAME,
             ]
         );
@@ -185,24 +204,20 @@ class Upgrade extends AbstractHookProvider implements HttpFoundationRequestInter
      */
     protected function maybeExecute(): void
     {
-        \do_action(Upgrade::TAG_SETTINGS_PAGE_LOADED, $this->task_loader->getFields(), $this->getRequest());
+        do_action(self::TAG_SETTINGS_PAGE_LOADED, $this->task_loader->getFields(), $this->getRequest());
         $query = $this->getRequest()->query;
-        if ((!$query->has(self::NONCE_NAME) || !$query->has('item')) &&
-            ($query->get(self::NONCE_NAME) !== null || $query->get('item') !== null)
-        ) {
+        if (!$query->has(self::NONCE_NAME) || !$query->has(self::REQUEST_ITEM)) {
             return;
         }
 
-        if (!\wp_verify_nonce(
-            $query->get(self::NONCE_NAME),
-            $this->getNonceKeyValue(\rawurldecode($query->get('item', '')))
-        )) {
+        $nonce_action = $this->getNonceKeyValue(rawurldecode($query->getString(self::REQUEST_ITEM)));
+        if (!wp_verify_nonce($query->getString(self::NONCE_NAME), $nonce_action)) {
             return;
         }
 
         $this->triggerTaskRunnerScheduleEvent($query);
 
-        \wp_safe_redirect(\remove_query_arg([self::NONCE_NAME]));
+        wp_safe_redirect(remove_query_arg([self::NONCE_NAME]));
         exit;
     }
 
@@ -211,74 +226,52 @@ class Upgrade extends AbstractHookProvider implements HttpFoundationRequestInter
      */
     protected function scheduleTaskRunnerEvent(): void
     {
-        try {
-            $fields = (new \ReflectionClass($this->task_loader))->getMethod('registerFields');
-            $fields->setAccessible(true);
-            $fields->invoke($this->task_loader);
-            unset($fields);
-        } catch (\ReflectionException $exception) {
-            \wp_send_json_error(['error' => $exception->getMessage()]);
-        }
+        $this->task_loader->registerFields();
         $request = $this->getRequest()->request;
-        if ((!$request->has(self::NONCE_NAME) || !$request->has('item')) &&
-            ($request->get(self::NONCE_NAME) !== null || $request->get('item') !== null)
-        ) {
-            \wp_send_json_error(['error' => 'bad request']);
+        if (!$request->has(self::NONCE_NAME) || !$request->has(self::REQUEST_ITEM)) {
+            wp_send_json_error(['error' => 'bad request']);
         }
 
-        if (\check_ajax_referer(
-            $this->getNonceKeyValue($request->get('item')),
-            false,
-            false
-        )) {
-            \wp_send_json_error(['error' => 'bad nonce']);
+        $nonce_action = $this->getNonceKeyValue($request->getString(self::REQUEST_ITEM));
+        if (!check_ajax_referer($nonce_action, self::NONCE_NAME, false)) {
+            wp_send_json_error(['error' => 'bad nonce']);
         }
 
-        if (!\current_user_can('manage_options')) {
-            \wp_send_json_error(['error' => 'incorrect capabilities']);
+        if (!current_user_can('manage_options')) {
+            wp_send_json_error(['error' => 'incorrect capabilities']);
         }
 
         $model = $this->triggerTaskRunnerScheduleEvent($request);
         if ($model instanceof UpgradeModel) {
-            $event = \wp_get_scheduled_event(\get_class($model->getTaskRunner()), [$model]);
-            \wp_send_json_success(['event' => $event]);
+            $event = wp_get_scheduled_event($model->getTaskRunner()::class, [$model]);
+            wp_send_json_success(['event' => $event]);
         }
 
-        \wp_send_json_error(['error' => 'cron schedule not set']);
+        wp_send_json_error(['error' => 'cron schedule not set']);
     }
 
     /**
      * Trigger the Task Runner and Schedule a one off event.
-     * Be sure to check for `$bag->has('item')` before calling this method.
+     * Be sure to check for `$bag->has(self::REQUEST_ITEM)` before calling this method.
      * @param ParameterBag $bag
      * @return UpgradeModel|null
      */
     private function triggerTaskRunnerScheduleEvent(ParameterBag $bag): ?UpgradeModel
     {
-        $key = \array_search(
-            \rawurldecode($bag->get('item')),
-            \array_map(static function (UpgradeModel $model): string {
-                return $model->getTitle();
-            }, $this->task_loader->getFields()),
-            true
+        $title = rawurldecode($bag->getString(self::REQUEST_ITEM));
+        $model = array_find(
+            $this->task_loader->getFields(),
+            static fn(UpgradeModel $model): bool => $model->getTitle() === $title
         );
 
-        if (isset($this->task_loader->getFields()[$key])) {
-            /**
-             * UpgradeModel object.
-             * @var UpgradeModel $model
-             */
-            $model = $this->task_loader->getFields()[$key];
-            $model->setUserId(\absint($bag->get('userId', 0)));
-            $options = Option::getOptions();
-            $option_key = Option::getOptionKey($model);
-            if (empty($options[$option_key])) {
-                $model->getTaskRunner()->scheduleEvent(\get_class($model->getTaskRunner()), $model);
-                return $model;
-            }
+        if (!$model instanceof UpgradeModel || !empty(Option::getOptions()[Option::getOptionKey($model)])) {
+            return null;
         }
 
-        return null;
+        $model->setUserId(absint($bag->getInt(self::REQUEST_USER_ID)));
+        $model->getTaskRunner()->scheduleEvent($model->getTaskRunner()::class, $model);
+
+        return $model;
     }
 
     /**
@@ -289,15 +282,12 @@ class Upgrade extends AbstractHookProvider implements HttpFoundationRequestInter
     private function getUpgradeCountHtml(): string
     {
         $count = $this->getUpgradeCount();
-        if (\substr(\strval($count), 0, 1) === '-') {
-            $error = true;
-        }
 
-        return \sprintf(
+        return sprintf(
             '&nbsp;<span class="update-plugins count-%1$s"><span class="plugin-count">%2$s</span></span>%3$s',
-            \absint($count),
-            \number_format_i18n($count),
-            !isset($error) ? '' : '<span class="dashicons dashicons-warning"></span>'
+            absint($count),
+            number_format_i18n($count),
+            $count < 0 ? '<span class="dashicons dashicons-warning"></span>' : ''
         );
     }
 
@@ -309,6 +299,6 @@ class Upgrade extends AbstractHookProvider implements HttpFoundationRequestInter
      */
     private function getUpgradeCount(): int
     {
-        return \intval(\count($this->task_loader->getFields()) - \count(Option::getOptions()));
+        return count($this->task_loader->getFields()) - count(Option::getOptions());
     }
 }

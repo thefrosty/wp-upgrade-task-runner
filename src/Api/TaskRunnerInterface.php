@@ -1,4 +1,6 @@
-<?php declare(strict_types=1);
+<?php
+
+declare(strict_types=1);
 
 namespace TheFrosty\WpUpgradeTaskRunner\Api;
 
@@ -8,6 +10,7 @@ use TheFrosty\WpUpgradeTaskRunner\Models\UpgradeModel;
  * Interface TaskRunnerInterface
  *
  * @package TheFrosty\WpUpgradeTaskRunner\Api
+ *
  * phpcs:disable SlevomatCodingStandard.Classes.SuperfluousAbstractClassNaming.SuperfluousPrefix
  */
 interface TaskRunnerInterface

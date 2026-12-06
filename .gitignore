@@ -3,6 +3,7 @@
 .phpunit.result.cache
 tests/results/
 tests/clover.xml
+tests/.phpunit.cache/
 vendor/
 wordpress/
 composer.lock

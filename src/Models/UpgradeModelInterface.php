@@ -32,7 +32,7 @@ interface UpgradeModelInterface
     public function getDate(): \DateTime;
 
     /**
-     * Sets the date tge upgrade was created (not run). When passing the value from the array, use a
+     * Sets the date the upgrade was created (not run). When passing the value from the array, use a
      * string value like `'YYYY-MM-DD'`.
      *
      * @param \DateTime $date Date in the format of a string value that the `AbstractBaseModel` will convert

@@ -1,4 +1,6 @@
-<?php declare(strict_types=1);
+<?php
+
+declare(strict_types=1);
 
 namespace TheFrosty\WpUpgradeTaskRunner\Tasks;
 
@@ -9,6 +11,7 @@ use TheFrosty\WpUpgradeTaskRunner\Models\UpgradeModel;
  * Class ExampleMigrationTask
  *
  * @package TheFrosty\WpUpgradeTaskRunner\Tasks
+ *
  * phpcs:disable WordPress.PHP.DevelopmentFunctions.error_log_error_log
  */
 class ExampleMigrationTask extends AbstractTaskRunner
@@ -16,8 +19,9 @@ class ExampleMigrationTask extends AbstractTaskRunner
 
     public const DATE = '2018-05-23';
     public const DESCRIPTION = 'This is an example upgrade/migration task. It does not do anything 
-    except sleep for five seconds before it "completes" it\'s task.';
+    except sleep for five seconds before it "completes" its task.';
     public const TITLE = 'Example Migration Task';
+    private const int SLEEP_SECONDS = 5;
 
     /**
      * Dispatch the migration task.
@@ -38,6 +42,6 @@ class ExampleMigrationTask extends AbstractTaskRunner
      */
     private function longRunningTask(): void
     {
-        \sleep(5);
+        \sleep(self::SLEEP_SECONDS);
     }
 }

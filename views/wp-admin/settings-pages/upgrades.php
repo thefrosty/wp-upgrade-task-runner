@@ -1,4 +1,6 @@
-<?php declare(strict_types=1);
+<?php
+
+declare(strict_types=1);
 
 use TheFrosty\WpUpgradeTaskRunner\Upgrade;
 
@@ -16,7 +18,7 @@ $list_table = $this->getListTable();
 <div class="wrap">
     <h2>
         <?php esc_html_e('Data Migration &amp; Upgrade Tasks', 'wp-upgrade-task-runner'); ?>
-        &nbsp;<small style="font-size: 50%">v. <?php echo \TheFrosty\WpUpgradeTaskRunner\VERSION; ?></small>
+        &nbsp;<small style="font-size: 50%">v. <?php echo esc_html(\TheFrosty\WpUpgradeTaskRunner\VERSION); ?></small>
     </h2>
     <p class="description">
         <?php esc_html_e('The registered tasks are created by developers to run data migrations or upgrades
@@ -34,7 +36,7 @@ $list_table = $this->getListTable();
     ?>
     <form id="<?php echo esc_attr(Upgrade::MENU_SLUG); ?>" method="GET">
         <input type="hidden" name="page"
-               value="<?php echo esc_attr(wp_unslash($_REQUEST['page'])); // phpcs:ignore ?>">
+               value="<?php echo esc_attr(wp_unslash($this->getRequest()->query->getString('page'))); ?>">
         <?php $list_table->display(); ?>
     </form>
 </div>

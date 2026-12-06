@@ -14,8 +14,8 @@ Register custom migration tasks that can be triggered from a dashboard in the ad
 ### Requirements
 
 ```
-PHP >= 8.1
-WordPress >= 6.2
+PHP >= 8.4
+WordPress >= 6.9
 ```
 
 The required WordPress version will always be the most recent point release of
@@ -30,7 +30,7 @@ compatibility is entirely coincidental.
 To install this library, use Composer:
 
 ```
-composer require thefrosty/wp-upgrade-task-runner:^2
+composer require thefrosty/wp-upgrade-task-runner:^3
 ```
 
 ## Getting Started

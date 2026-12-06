@@ -1,31 +1,32 @@
-<?php declare(strict_types=1);
+<?php
+
+declare(strict_types=1);
 
 namespace TheFrosty\Tests\WpUpgradeTaskRunner;
 
 use PHPUnit\Framework\MockObject\MockObject;
+use Psr\Container\ContainerInterface;
+use ReflectionObject;
 use TheFrosty\WpUpgradeTaskRunner\ServiceProvider;
-use TheFrosty\WpUtilities\Plugin\Container;
 use TheFrosty\WpUtilities\Plugin\Plugin;
 use TheFrosty\WpUtilities\Plugin\PluginFactory;
 use WP_UnitTestCase;
+use function array_merge;
+use function dirname;
 
 /**
  * Class WpUnitTestCase
- * @package TheFrosty\WpUpgradeTaskRunner\PhpUnit
+ * @package TheFrosty\Tests\WpUpgradeTaskRunner
  */
 class WpUnitTestCase extends WP_UnitTestCase
 {
 
-    public const METHOD_ADD_FILTER = 'addFilter';
+    public const string METHOD_ADD_FILTER = 'addFilter';
+    protected const string PLUGIN_SLUG = 'upgrade-task-runner';
 
-    /** @var Container $container */
-    protected $container;
+    protected ContainerInterface $container;
 
-    /** @var Plugin $plugin */
     protected Plugin $plugin;
-
-    /** @var \ReflectionObject $reflection */
-    protected \ReflectionObject $reflection;
 
     /**
      * Set up.
@@ -34,12 +35,14 @@ class WpUnitTestCase extends WP_UnitTestCase
     {
         parent::setUp();
         // Set the filename to the root of the plugin (not the test plugin (so we have asset access without mocks).
-        $filename = \dirname(__DIR__, 2) . '/upgrade-task-runner.php';
-        $this->plugin = PluginFactory::create('upgrade-task-runner', $filename);
-        $this->container = $this->plugin->getContainer();
-        if (empty($this->container->keys())) {
-            $this->container->register(new ServiceProvider());
+        $filename = dirname(__DIR__, 2) . '/upgrade-task-runner.php';
+        $this->plugin = PluginFactory::create(self::PLUGIN_SLUG, $filename);
+        $container = $this->plugin->getContainer();
+        self::assertInstanceOf(ContainerInterface::class, $container);
+        if (!$container->has(ServiceProvider::TASK_LOADER)) {
+            $this->plugin->addServiceProvider(new ServiceProvider());
         }
+        $this->container = $container;
     }
 
     /**
@@ -47,33 +50,27 @@ class WpUnitTestCase extends WP_UnitTestCase
      */
     public function tearDown(): void
     {
-        unset($this->container, $this->plugin, $this->reflection);
+        unset($this->container, $this->plugin);
         parent::tearDown();
     }
 
     /**
      * Gets an instance of the \ReflectionObject.
      * @param object $argument
-     * @return \ReflectionObject
+     * @return ReflectionObject
      */
-    protected function getReflection(object $argument): \ReflectionObject
+    protected function getReflection(object $argument): ReflectionObject
     {
-        static $reflector;
+        static $reflector = [];
 
-        if (!isset($reflector[get_class($argument)]) ||
-            !($reflector[get_class($argument)] instanceof \ReflectionObject)
-        ) {
-            $reflector[get_class($argument)] = new \ReflectionObject($argument);
-        }
-
-        return $reflector[get_class($argument)];
+        return $reflector[$argument::class] ??= new ReflectionObject($argument);
     }
 
     /**
      * Mock `$className`.
-     * @param string $className
+     * @param class-string $className
      * @param array|null $constructorArgs
-     * @param array|null $setMethods
+     * @param string[]|null $setMethods
      * @return MockObject
      */
     protected function getMockProvider(
@@ -81,16 +78,11 @@ class WpUnitTestCase extends WP_UnitTestCase
         ?array $constructorArgs = null,
         ?array $setMethods = null
     ): MockObject {
-
         $mockBuilder = $this->getMockBuilder($className);
         if ($constructorArgs) {
             $mockBuilder->setConstructorArgs($constructorArgs);
         }
-        $methods = [self::METHOD_ADD_FILTER];
-        if ($setMethods) {
-            $methods = \array_merge($methods, $setMethods);
-        }
 
-        return $mockBuilder->onlyMethods($methods)->getMock();
+        return $mockBuilder->onlyMethods(array_merge([self::METHOD_ADD_FILTER], $setMethods ?? []))->getMock();
     }
 }

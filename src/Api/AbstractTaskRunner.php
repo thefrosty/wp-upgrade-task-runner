@@ -5,23 +5,37 @@ declare(strict_types=1);
 namespace TheFrosty\WpUpgradeTaskRunner\Api;
 
 use cli\progress\Bar;
+use DateTimeImmutable;
 use DateTimeInterface;
+use DateTimeZone;
 use TheFrosty\WpUpgradeTaskRunner\Models\UpgradeModel;
 use TheFrosty\WpUpgradeTaskRunner\Option;
 use WP_CLI\NoOp;
 use function defined;
+use function esc_attr;
 use function function_exists;
+use function is_int;
+use function time;
+use function wp_clear_scheduled_hook;
 use function WP_CLI\Utils\make_progress_bar;
+use function wp_next_scheduled;
+use function wp_schedule_single_event;
+use function wp_unschedule_event;
 use const WP_CLI;
 
 /**
  * Class AbstractTaskRunner
  * @package TheFrosty\WpUpgradeTaskRunner\Api
+ *
  * phpcs:disable SlevomatCodingStandard.Classes.SuperfluousAbstractClassNaming.SuperfluousPrefix
  */
 abstract class AbstractTaskRunner implements TaskRunnerInterface
 {
 
+    /**
+     * These constants are overridden by each task (with a string). They're intentionally left untyped: typing them
+     * here would force every existing task class to declare a matching constant type.
+     */
     public const DATE = null;
     public const DESCRIPTION = null;
     public const TITLE = null;
@@ -42,14 +56,11 @@ abstract class AbstractTaskRunner implements TaskRunnerInterface
     public function complete(UpgradeModel $model): bool
     {
         $options = Option::getOptions();
-        $key = Option::getOptionKey($model);
-        if (empty($options[$key])) {
-            $options[$key] = [
-                Option::SETTING_DATE => $this->getDate(),
-                Option::SETTING_TASK_RUNNER => \esc_attr(static::class),
-                Option::SETTING_USER => $model->getUserId(),
-            ];
-        }
+        $options[Option::getOptionKey($model)] ??= [
+            Option::SETTING_DATE => $this->getDate(),
+            Option::SETTING_TASK_RUNNER => esc_attr(static::class),
+            Option::SETTING_USER => $model->getUserId(),
+        ];
 
         return Option::updateOption($options);
     }
@@ -64,8 +75,8 @@ abstract class AbstractTaskRunner implements TaskRunnerInterface
      */
     public function scheduleEvent(string $class, UpgradeModel $model): void
     {
-        if (!\wp_next_scheduled($class, [$model])) {
-            \wp_schedule_single_event(\strtotime('now'), $class, [$model]);
+        if (wp_next_scheduled($class, [$model]) === false) {
+            wp_schedule_single_event(time(), $class, [$model]);
         }
     }
 
@@ -80,14 +91,9 @@ abstract class AbstractTaskRunner implements TaskRunnerInterface
      */
     public function clearScheduledEvent(string $class, UpgradeModel $model): void
     {
-        \wp_clear_scheduled_hook($class, [$model]);
-        $timestamp = \wp_next_scheduled($class, [$model]);
-
-        if (\is_int($timestamp)) {
-            \wp_unschedule_event($timestamp, $class, [$model]);
-        } else {
-            \wp_unschedule_event(\time(), $class, [$model]);
-        }
+        wp_clear_scheduled_hook($class, [$model]);
+        $timestamp = wp_next_scheduled($class, [$model]);
+        wp_unschedule_event(is_int($timestamp) ? $timestamp : time(), $class, [$model]);
     }
 
     /**
@@ -98,24 +104,20 @@ abstract class AbstractTaskRunner implements TaskRunnerInterface
      */
     protected function makeProgressBar(string $message, int $count): Bar|NoOp|null
     {
-        $cli = defined('WP_CLI') && WP_CLI;
-        return !$cli || !function_exists('\WP_CLI\Utils\make_progress_bar') ? null : make_progress_bar(
-            $message,
-            $count
-        );
+        if (!defined('WP_CLI') || !WP_CLI || !function_exists('\WP_CLI\Utils\make_progress_bar')) {
+            return null;
+        }
+
+        return make_progress_bar($message, $count);
     }
 
     /**
-     * Get a date formatted string.
+     * Get the current UTC date as an RFC 850 formatted string.
      *
      * @return string
      */
     private function getDate(): string
     {
-        try {
-            return (new \DateTime('now', new \DateTimeZone('UTC')))->format(DateTimeInterface::RFC850);
-        } catch (\Throwable $exception) {
-            return \date_create('now', new \DateTimeZone('UTC'))->format(DateTimeInterface::RFC850);
-        }
+        return new DateTimeImmutable('now', new DateTimeZone('UTC'))->format(DateTimeInterface::RFC850);
     }
 }

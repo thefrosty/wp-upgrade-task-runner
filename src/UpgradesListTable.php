@@ -1,57 +1,96 @@
-<?php declare(strict_types=1);
+<?php
+
+declare(strict_types=1);
 
 namespace TheFrosty\WpUpgradeTaskRunner;
 
-use Pimple\Container;
+use DateTimeImmutable;
+use DateTimeInterface;
+use DateTimeZone;
+use Psr\Container\ContainerInterface;
 use Symfony\Component\HttpFoundation\Request;
 use TheFrosty\WpUpgradeTaskRunner\Models\UpgradeModel;
 use TheFrosty\WpUpgradeTaskRunner\Models\UpgradeModelFactory;
+use TheFrosty\WpUtilities\Plugin\DefaultServiceProvider;
+use WP_List_Table;
+use WP_User;
+use function __;
+use function add_action;
+use function add_query_arg;
+use function apply_filters;
+use function array_filter;
+use function array_slice;
+use function array_values;
+use function ceil;
+use function count;
+use function current_user_can;
+use function esc_attr;
+use function esc_html;
+use function esc_html__;
+use function esc_html_x;
+use function get_option;
+use function get_user_by;
+use function human_time_diff;
+use function is_array;
+use function mb_strlen;
+use function mb_substr;
+use function rawurlencode;
+use function sanitize_html_class;
+use function sanitize_text_field;
+use function sanitize_title;
+use function sprintf;
+use function strtolower;
+use function usort;
+use function wp_create_nonce;
+use function wp_kses_post;
+use function wp_next_scheduled;
+use function wp_nonce_url;
+use function wp_timezone;
+use function wp_unslash;
+use function wpautop;
 
 /**
  * Class UpgradesListTable
  *
  * @package TheFrosty\WpUpgradeTaskRunner
+ *
  * phpcs:disable PSR1.Methods.CamelCapsMethodName.NotCamelCaps
  * phpcs:disable Generic.Commenting.DocComment.SpacingAfterTagGroup
- * phpcs:disable SlevomatCodingStandard.TypeHints.TypeHintDeclaration.MissingParameterTypeHint
- * phpcs:disable SlevomatCodingStandard.TypeHints.TypeHintDeclaration.MissingReturnTypeHint
+ * phpcs:disable SlevomatCodingStandard.TypeHints.ParameterTypeHint.MissingNativeTypeHint
+ * phpcs:disable SlevomatCodingStandard.TypeHints.ReturnTypeHint.MissingNativeTypeHint
  */
-class UpgradesListTable extends \WP_List_Table
+class UpgradesListTable extends WP_List_Table
 {
 
-    private const COLUMN_DATE = UpgradeModel::FIELD_DATE;
-    private const COLUMN_TITLE = UpgradeModel::FIELD_TITLE;
-    private const COLUMN_DESCRIPTION = UpgradeModel::FIELD_DESCRIPTION;
-    private const COLUMN_EXECUTED = 'executed';
-    private const DESCRIPTION_CONCATENATION_LENGTH = 220;
-    private const PER_PAGE = 30;
+    private const string COLUMN_DATE = UpgradeModel::FIELD_DATE;
+    private const string COLUMN_TITLE = UpgradeModel::FIELD_TITLE;
+    private const string COLUMN_DESCRIPTION = UpgradeModel::FIELD_DESCRIPTION;
+    private const string COLUMN_EXECUTED = 'executed';
+    private const int DESCRIPTION_CONCATENATION_LENGTH = 220;
+    private const int DESCRIPTION_ELLIPSIS_OFFSET = 20;
+    private const string ORDER_ASC = 'asc';
+    private const string ORDER_DESC = 'desc';
+    private const int PER_PAGE = 30;
+    private const string TIME_FORMAT = 'l, M d, Y h:i:s T';
 
     /**
      * Array of data registered to be updated.
      *
      * @var UpgradeModel[] $upgrade_models
      */
-    private $upgrade_models = [];
-
-    /**
-     * Container object.
-     *
-     * @var Container $container
-     */
-    private $container;
+    private array $upgrade_models = [];
 
     /**
      * UpgradesListTable constructor.
      *
-     * @param Container $container
+     * @param ContainerInterface $container
      * @see WP_List_Table::__construct()
      */
-    public function __construct(Container $container)
+    public function __construct(private readonly ContainerInterface $container)
     {
-        $this->container = $container;
         parent::__construct([
-            'singular' => \__('Upgrade', 'wp-upgrade-task-runner'), // Singular name of the listed records
-            'plural' => \__('Upgrades', 'wp-upgrade-task-runner'), // Plural name of the listed records
+            'singular' => __('Upgrade', 'wp-upgrade-task-runner'), // Singular name of the listed records.
+            'plural' => __('Upgrades', 'wp-upgrade-task-runner'), // Plural name of the listed records.
             'ajax' => false, // Does this table support ajax?
         ]);
     }
@@ -62,9 +101,12 @@ class UpgradesListTable extends \WP_List_Table
      * @param array $fields Incoming fields.
      * @return $this
      */
-    public function registerUpgrade(array $fields): UpgradesListTable
+    public function registerUpgrade(array $fields): static
     {
-        $this->upgrade_models[] = UpgradeModelFactory::createModel($fields);
+        $model = UpgradeModelFactory::createModel($fields);
+        if ($model instanceof UpgradeModel) {
+            $this->upgrade_models[] = $model;
+        }
 
         return $this;
     }
@@ -76,19 +118,12 @@ class UpgradesListTable extends \WP_List_Table
      */
     public function registerUpgrades(array $upgrades): void
     {
-        \array_walk($upgrades, function (UpgradeModel $upgrade): void {
-            $this->upgrade_models[] = $upgrade;
-        });
-    }
-
-    /**
-     * Return the UpgradeModelFactory object property.
-     *
-     * @return Request
-     */
-    protected function getHttpRequest(): Request
-    {
-        return $this->container[ServiceProvider::HTTP_FOUNDATION_REQUEST];
+        $this->upgrade_models = [
+            ...$this->upgrade_models,
+            ...array_values(
+                array_filter($upgrades, static fn(mixed $upgrade): bool => $upgrade instanceof UpgradeModel)
+            ),
+        ];
     }
 
     /**
@@ -99,7 +134,7 @@ class UpgradesListTable extends \WP_List_Table
     public function getUpgradeModels(): array
     {
         $upgrade_data = $this->upgrade_models;
-        \usort($upgrade_data, [$this, 'usortReorder']);
+        usort($upgrade_data, $this->usortReorder(...));
 
         return $upgrade_data;
     }
@@ -115,42 +150,12 @@ class UpgradesListTable extends \WP_List_Table
      */
     public function column_default($item, $column_name): string
     {
-        switch ($column_name) {
-            case self::COLUMN_DATE:
-                return $item->getDate()->format(\get_option('date_format'));
-            case self::COLUMN_DESCRIPTION:
-                return $this->buildDescription($item);
-            case self::COLUMN_EXECUTED:
-                $options = Option::getOptions();
-                $key = Option::getOptionKey($item);
-                // Is the event scheduled? Edge case where someone refreshed before cron has run..
-                $scheduled = \wp_next_scheduled(\get_class($item->getTaskRunner()), [$item]);
-                if ($scheduled !== false) {
-                    return \sprintf(
-                        '<span class="dashicons dashicons-clock" title="%s %s"></span>',
-                        \esc_html__('Scheduled for', 'wp-upgrade-task-runner'),
-                        \esc_attr(\human_time_diff($scheduled))
-                    );
-                } elseif (empty($options[$key])) {
-                    return '<span class="dashicons dashicons-no"></span>';
-                }
-                $date = !empty($options[$key][Option::SETTING_DATE]) ?
-                    $options[$key][Option::SETTING_DATE] : $options[$key];
-                $user = !empty($options[$key][Option::SETTING_USER]) ?
-                    \get_user_by('ID', $options[$key][Option::SETTING_USER]) : null;
-
-                return \sprintf(
-                    '<span title="%s" class="dashicons dashicons-yes"></span>',
-                    \sprintf(
-                        '%s was run on %s by %s',
-                        $item->getTitle(),
-                        $date,
-                        $user instanceof \WP_User ? $user->user_login : \esc_html__('N/A', 'wp-upgrade-task-runner'),
-                    )
-                );
-        }
-
-        return '';
+        return match ($column_name) {
+            self::COLUMN_DATE => $item->getDate()->format((string)get_option('date_format')),
+            self::COLUMN_DESCRIPTION => $this->buildDescription($item),
+            self::COLUMN_EXECUTED => $this->buildExecuted($item),
+            default => '',
+        };
     }
 
     /**
@@ -159,75 +164,56 @@ class UpgradesListTable extends \WP_List_Table
      * @param UpgradeModel $item A singular item (one full row's worth of data)
      * @return string Text to be placed inside the column <td>
      *
-     * phpcs:disable WordPress.CSRF.NonceVerification.NoNonceVerification
-     * phpcs:disable WordPress.VIP.ValidatedSanitizedInput.InputNotValidated
-     * @see WP_List_Table::::single_row_columns()
+     * @see WP_List_Table::single_row_columns()
      * @throws \Exception An \Exception.
      */
     public function column_title(UpgradeModel $item): string
     {
         $request = $this->getHttpRequest();
-        $options = Option::getOptions();
-        $key = Option::getOptionKey($item);
+        $completed = $this->getCompletedTask($item);
         // Is the event scheduled? Edge case where someone refreshed before cron has run..
-        $scheduled = \wp_next_scheduled(\get_class($item->getTaskRunner()), [$item]);
-        // Build row actions
-        $actions = [
-            'run' => \sprintf(
-                '<a href="%1$s" class="wp-upgrade-task-runner-item" 
-onclick="return confirm(\'Do you want to run the &ldquo;%6$s&rdquo; update?\');" 
+        $scheduled = wp_next_scheduled($item->getTaskRunner()::class, [$item]);
+        $nonce_action = $this->getUpgrade()->getNonceKeyValue($item->getTitle());
+
+        $actions = match (true) {
+            $scheduled !== false => ['run' => '<a href="javascript:void(0)">Scheduled...</a>'],
+            $request->query->getString(Upgrade::REQUEST_ITEM) === $item->getTitle() => [
+                'run' => '<a href="javascript:void(0)">Running...</a>',
+            ],
+            $completed !== null => ['run' => $this->buildCompletedAction($completed)],
+            default => [
+                'run' => sprintf(
+                    '<a href="%1$s" class="wp-upgrade-task-runner-item"
+onclick="return confirm(\'Do you want to run the &ldquo;%6$s&rdquo; update?\');"
 data-action="%2$s" data-item="%3$s" data-nonce="%4$s">%5$s</a>',
-                \wp_nonce_url(
-                    \add_query_arg(
-                        [
-                            'page' => \sanitize_text_field(\wp_unslash($request->query->get('page'))),
-                            'item' => \rawurlencode($item->getTitle()),
-                        ],
-                        ''
+                    wp_nonce_url(
+                        add_query_arg(
+                            [
+                                'page' => sanitize_text_field(wp_unslash($request->query->getString('page'))),
+                                Upgrade::REQUEST_ITEM => rawurlencode($item->getTitle()),
+                            ],
+                            ''
+                        ),
+                        $nonce_action,
+                        Upgrade::NONCE_NAME
                     ),
-                    $this->container[ServiceProvider::UPGRADE_PROVIDER]->getNonceKeyValue($item->getTitle()),
-                    Upgrade::NONCE_NAME
+                    Upgrade::AJAX_ACTION,
+                    esc_attr($item->getTitle()),
+                    wp_create_nonce($nonce_action),
+                    esc_html_x('Run', 'Run. meaning to execute a task', 'wp-upgrade-task-runner'),
+                    esc_attr($item->getTitle())
                 ),
-                Upgrade::AJAX_ACTION,
-                \esc_attr($item->getTitle()),
-                \wp_create_nonce($this->container[ServiceProvider::UPGRADE_PROVIDER]->getNonceKeyValue($item->getTitle())),
-                \esc_html_x('Run', 'Run. meaning to execute a task', 'wp-upgrade-task-runner'),
-                \esc_attr($item->getTitle())
-            ),
-        ];
-
-        if ($scheduled !== false) {
-            $actions = ['run' => '<a href="javascript:void(0)">Scheduled...</a>'];
-        } elseif ($request->query->has('item') && $request->query->get('item') === $item->getTitle()) {
-            $actions = ['run' => '<a href="javascript:void(0)">Running...</a>'];
-        } elseif (!empty($options[$key])) {
-            $show = true;
-            $date = !empty($options[$key][Option::SETTING_DATE]) ? $options[$key][Option::SETTING_DATE] : $options[$key];
-            $datetime = (new \DateTime($date, new \DateTimeZone('UTC')));
-            $user = !empty($options[$key][Option::SETTING_USER]) ?
-                \get_user_by('ID', $options[$key][Option::SETTING_USER]) : null;
-
-            $actions = [
-                'run' => \sprintf(
-                    '<a href="javascript:void(0)">%s</a> on %s by %s',
-                    \esc_html__('Completed', 'wp-upgrade-task-runner'),
-                    \sprintf(
-                        '<time datetime="%s">%s</time>',
-                        $datetime->format(\DateTime::ISO8601),
-                        $datetime->setTimeZone(new \DateTimeZone($this->wpGetTimezoneString()))->format('l, M d, Y h:i:s T')
-                    ),
-                    $user instanceof \WP_User ? $user->user_login : \esc_html__('N/A', 'wp-upgrade-task-runner')
-                ),
-            ];
-        }
+            ],
+        };
 
         // Lower level user check to view tasks.
-        if (!\current_user_can(\apply_filters(Upgrade::TAG_UPGRADE_TASKS_CAP, 'promote_users')) && !isset($show)) {
+        $can_run = current_user_can(apply_filters(Upgrade::TAG_UPGRADE_TASKS_CAP, 'promote_users'));
+        if ($completed === null && !$can_run) {
             $actions = ['run' => '<a href="javascript:void(0)">You don\'t have permissions to run this task</a>'];
         }
 
-        // Return the title contents
-        return \sprintf('%1$s %2$s', $item->getTitle(), $this->row_actions($actions));
+        // Return the title contents.
+        return sprintf('%1$s %2$s', $item->getTitle(), $this->row_actions($actions));
     }
 
     /**
@@ -236,15 +222,15 @@ data-action="%2$s" data-item="%3$s" data-nonce="%4$s">%5$s</a>',
      * bulk actions or checkboxes, simply leave the 'cb' entry out of your array.
      *
      * @return array An associative array containing column information: 'slugs'=>'Visible Titles'
-     * @see WP_List_Table::::single_row_columns()
+     * @see WP_List_Table::single_row_columns()
      */
     public function get_columns(): array
     {
         return [
-            self::COLUMN_DATE => \__('Date', 'wp-upgrade-task-runner'),
-            self::COLUMN_TITLE => \__('Title', 'wp-upgrade-task-runner'),
-            self::COLUMN_DESCRIPTION => \__('Description', 'wp-upgrade-task-runner'),
-            self::COLUMN_EXECUTED => \__('Executed', 'wp-upgrade-task-runner'),
+            self::COLUMN_DATE => __('Date', 'wp-upgrade-task-runner'),
+            self::COLUMN_TITLE => __('Title', 'wp-upgrade-task-runner'),
+            self::COLUMN_DESCRIPTION => __('Description', 'wp-upgrade-task-runner'),
+            self::COLUMN_EXECUTED => __('Executed', 'wp-upgrade-task-runner'),
         ];
     }
 
@@ -269,53 +255,145 @@ data-action="%2$s" data-item="%3$s" data-nonce="%4$s">%5$s</a>',
 
     /**
      * Prepare the output of the items to the page.
-     *
-     * @uses $this->_column_headers
-     * @uses $this->items
-     * @uses $this->get_columns()
-     * @uses $this->get_sortable_columns()
-     * @uses $this->get_pagenum()
-     * @uses $this->set_pagination_args()
-     * phpcs:disable SlevomatCodingStandard.TypeHints.TypeHintDeclaration.MissingReturnTypeHint
      */
-    public function prepare_items()
+    public function prepare_items(): void
     {
         $this->_column_headers = [$this->get_columns(), [], $this->get_sortable_columns()];
         $data = $this->getUpgradeModels();
-        $total_items = \count($data);
-        $data = \array_slice($data, (($this->get_pagenum() - 1) * self::PER_PAGE), self::PER_PAGE);
-        $this->items = $data;
+        $total_items = count($data);
+        $this->items = array_slice($data, ($this->get_pagenum() - 1) * self::PER_PAGE, self::PER_PAGE);
 
         $this->set_pagination_args([
             'total_items' => $total_items,
             'per_page' => self::PER_PAGE,
-            'total_pages' => \ceil($total_items / self::PER_PAGE),
+            'total_pages' => (int)ceil($total_items / self::PER_PAGE),
         ]);
-
-        unset($data, $total_items);
     }
 
     /**
-     * This checks for sorting input and sorts the data in our array accordingly.
-     * In a real-world situation involving a database, you would probably want
-     * to handle sorting by passing the 'orderby' and 'order' values directly
-     * to a custom query. The returned data will be pre-sorted, and this array
-     * sorting technique would be unnecessary.
+     * Return the current HTTP request.
+     *
+     * @return Request
+     */
+    protected function getHttpRequest(): Request
+    {
+        return $this->container->get(DefaultServiceProvider::REQUEST);
+    }
+
+    /**
+     * Sort the upgrades by date, in the direction of the `order` query string (default: newest first).
      *
      * @param UpgradeModel $model1
      * @param UpgradeModel $model2
      * @return int
-     * phpcs:disable WordPress.VIP.ValidatedSanitizedInput.InputNotSanitized
-     * phpcs:disable WordPress.VIP.SuperGlobalInputUsage.AccessDetected,
-     * WordPress.CSRF.NonceVerification.NoNonceVerification
      */
     protected function usortReorder(UpgradeModel $model1, UpgradeModel $model2): int
     {
-        $request = $this->getHttpRequest();
-        $order = $request->query->has('order') ? \esc_attr(\wp_unslash($request->query->get('order'))) : 'desc';
-        $result = \strcmp($model1->getDateFormat('c'), $model2->getDateFormat('c'));
+        $order = strtolower($this->getHttpRequest()->query->getString('order', self::ORDER_DESC));
+        $result = $model1->getDate() <=> $model2->getDate();
 
-        return \strtolower($order) === 'asc' ? $result : -$result; // Send final sort direction to usort
+        return $order === self::ORDER_ASC ? $result : -$result;
+    }
+
+    /**
+     * Get the Upgrade provider.
+     *
+     * @return Upgrade
+     */
+    private function getUpgrade(): Upgrade
+    {
+        return $this->container->get(ServiceProvider::UPGRADE_PROVIDER);
+    }
+
+    /**
+     * Get the saved completion data for a task, or null if it hasn't been run.
+     * Legacy (v1) options saved only the date string.
+     *
+     * @param UpgradeModel $item
+     * @return array{date: string, user: WP_User|null}|null
+     */
+    private function getCompletedTask(UpgradeModel $item): ?array
+    {
+        $option = Option::getOptions()[Option::getOptionKey($item)] ?? null;
+        if (empty($option)) {
+            return null;
+        }
+
+        $user_id = is_array($option) ? ($option[Option::SETTING_USER] ?? 0) : 0;
+        $user = !empty($user_id) ? get_user_by('ID', $user_id) : null;
+
+        return [
+            Option::SETTING_DATE => (string)(is_array($option) ? ($option[Option::SETTING_DATE] ?? '') : $option),
+            Option::SETTING_USER => $user instanceof WP_User ? $user : null,
+        ];
+    }
+
+    /**
+     * Build the "executed" column.
+     *
+     * @param UpgradeModel $item
+     * @return string
+     */
+    private function buildExecuted(UpgradeModel $item): string
+    {
+        // Is the event scheduled? Edge case where someone refreshed before cron has run..
+        $scheduled = wp_next_scheduled($item->getTaskRunner()::class, [$item]);
+        if ($scheduled !== false) {
+            return sprintf(
+                '<span class="dashicons dashicons-clock" title="%s %s"></span>',
+                esc_html__('Scheduled for', 'wp-upgrade-task-runner'),
+                esc_attr(human_time_diff($scheduled))
+            );
+        }
+
+        $completed = $this->getCompletedTask($item);
+        if ($completed === null) {
+            return '<span class="dashicons dashicons-no"></span>';
+        }
+
+        return sprintf(
+            '<span title="%s" class="dashicons dashicons-yes"></span>',
+            esc_attr(sprintf(
+                '%s was run on %s by %s',
+                $item->getTitle(),
+                $completed[Option::SETTING_DATE],
+                $this->getUserLogin($completed[Option::SETTING_USER])
+            ))
+        );
+    }
+
+    /**
+     * Build the "Completed on {date} by {user}" row action.
+     *
+     * @param array{date: string, user: WP_User|null} $completed
+     * @return string
+     * @throws \Exception When the saved date can't be parsed.
+     */
+    private function buildCompletedAction(array $completed): string
+    {
+        $datetime = new DateTimeImmutable($completed[Option::SETTING_DATE], new DateTimeZone('UTC'));
+
+        return sprintf(
+            '<a href="javascript:void(0)">%s</a> on %s by %s',
+            esc_html__('Completed', 'wp-upgrade-task-runner'),
+            sprintf(
+                '<time datetime="%s">%s</time>',
+                $datetime->format(DateTimeInterface::ATOM),
+                $datetime->setTimezone(wp_timezone())->format(self::TIME_FORMAT)
+            ),
+            esc_html($this->getUserLogin($completed[Option::SETTING_USER]))
+        );
+    }
+
+    /**
+     * Get the user login, or "N/A".
+     *
+     * @param WP_User|null $user
+     * @return string
+     */
+    private function getUserLogin(?WP_User $user): string
+    {
+        return $user?->user_login ?? esc_html__('N/A', 'wp-upgrade-task-runner');
     }
 
     /**
@@ -330,56 +408,33 @@ data-action="%2$s" data-item="%3$s" data-nonce="%4$s">%5$s</a>',
      */
     private function buildDescription(UpgradeModel $item): string
     {
-        if (\strlen($item->getDescription()) >= self::DESCRIPTION_CONCATENATION_LENGTH) {
-            $dialog_id = \sprintf('upgrade-task-dialog-%s', \sanitize_title($item->getTitle()));
-            \add_action('admin_footer', static function () use ($item, $dialog_id): void {
-                ?>
-                <div id="<?php echo \sanitize_html_class($dialog_id); ?>" class="hidden" style="max-width:800px">
-                    <h3><?php echo \esc_html($item->getTitle()); ?></h3>
-                    <?php echo \wp_kses_post(\wpautop($item->getDescription())); ?>
-                </div>
-                <?php
-            });
+        if (mb_strlen($item->getDescription()) < self::DESCRIPTION_CONCATENATION_LENGTH) {
+            return $item->getDescription();
+        }
 
-            return \sprintf(
-                '%s%s',
-                \substr($item->getDescription(), 0, self::DESCRIPTION_CONCATENATION_LENGTH - 20),
-                \sprintf(
-                    '[&hellip;] <br><a href="javascript:void(0)" class="open-upgrade-task-dialog" 
+        $dialog_id = sprintf('upgrade-task-dialog-%s', sanitize_title($item->getTitle()));
+        add_action('admin_footer', static function () use ($item, $dialog_id): void {
+            ?>
+            <div id="<?php echo sanitize_html_class($dialog_id); ?>" class="hidden" style="max-width:800px">
+                <h3><?php echo esc_html($item->getTitle()); ?></h3>
+                <?php echo wp_kses_post(wpautop($item->getDescription())); ?>
+            </div>
+            <?php
+        });
+
+        return sprintf(
+            '%s%s',
+            mb_substr(
+                $item->getDescription(),
+                0,
+                self::DESCRIPTION_CONCATENATION_LENGTH - self::DESCRIPTION_ELLIPSIS_OFFSET
+            ),
+            sprintf(
+                '[&hellip;] <br><a href="javascript:void(0)" class="open-upgrade-task-dialog"
 data-id="#%1$s" title="%2$s">%2$s</a>',
-                    \sanitize_html_class($dialog_id),
-                    \esc_html__('FULL DESCRIPTION', 'wp-upgrade-task-runner')
-                )
-            );
-        }
-
-        return $item->getDescription();
-    }
-
-    /**
-     * Returns the timezone string for a site, even if it's set to a UTC offset.
-     *
-     * @link https://developer.wordpress.org/reference/functions/wp_timezone_string/
-     * @uses wp_timezone_string() WordPress >= 5.3
-     *
-     * @return string valid PHP timezone string
-     */
-    private function wpGetTimezoneString(): string
-    {
-        if (\function_exists('\wp_timezone_string')) {
-            return \wp_timezone_string();
-        }
-        $timezone_string = \get_option('timezone_string');
-        if (\is_string($timezone_string)) {
-            return $timezone_string;
-        }
-
-        $offset = (float)\get_option('gmt_offset');
-        $hours = (int)$offset;
-        $minutes = ($offset - $hours);
-
-        $sign = $offset < 0 ? '-' : '+';
-
-        return \sprintf('%s%02d:%02d', $sign, \abs($hours), \abs($minutes * 60));
+                sanitize_html_class($dialog_id),
+                esc_html__('FULL DESCRIPTION', 'wp-upgrade-task-runner')
+            )
+        );
     }
 }

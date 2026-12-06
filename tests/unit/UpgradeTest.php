@@ -1,4 +1,6 @@
-<?php declare(strict_types=1);
+<?php
+
+declare(strict_types=1);
 
 namespace TheFrosty\Tests\WpUpgradeTaskRunner;
 
@@ -6,18 +8,16 @@ use TheFrosty\WpUpgradeTaskRunner\Upgrade;
 
 /**
  * Class UpgradeTest
- * @package TheFrosty\WpUpgradeTaskRunner\PhpUnit
+ * @package TheFrosty\Tests\WpUpgradeTaskRunner
+ * @covers \TheFrosty\WpUpgradeTaskRunner\Upgrade
  */
 class UpgradeTest extends WpUnitTestCase
 {
 
-    /** @var Upgrade $upgrade */
     private Upgrade $upgrade;
 
-    /** @var int $admin_user_id */
     private int $admin_user_id;
 
-    /** @var int $admin_user_id */
     private int $author_user_id;
 
     /**
@@ -48,7 +48,7 @@ class UpgradeTest extends WpUnitTestCase
      */
     public function testConstruct(): void
     {
-        $this->assertInstanceOf('TheFrosty\WpUpgradeTaskRunner\Upgrade', $this->upgrade);
+        $this->assertInstanceOf(Upgrade::class, $this->upgrade);
     }
 
     /**
@@ -58,7 +58,7 @@ class UpgradeTest extends WpUnitTestCase
     {
         $constants = $this->getReflection($this->upgrade)->getConstants();
 
-        $this->assertNotEmpty($constants, 'No constants found in DashSettings');
+        $this->assertNotEmpty($constants, \sprintf('No constants found in %s', Upgrade::class));
         $this->assertArrayHasKey(
             'AJAX_ACTION',
             $constants,
@@ -100,10 +100,9 @@ class UpgradeTest extends WpUnitTestCase
         \set_current_screen($this->getSettingsPage($this->upgrade));
         $this->assertTrue(\method_exists($this->upgrade, 'addDashboardPage'));
         $addDashboardPage = $this->getReflection($this->upgrade)->getMethod('addDashboardPage');
-        $addDashboardPage->setAccessible(true);
         $addDashboardPage->invoke($this->upgrade);
 
-        $page_url = menu_page_url($this->upgrade::MENU_SLUG, false);
+        $page_url = \menu_page_url($this->upgrade::MENU_SLUG, false);
         $this->assertNotEmpty($page_url, 'No dashboard page found');
     }
 
@@ -115,11 +114,9 @@ class UpgradeTest extends WpUnitTestCase
         \wp_set_current_user($this->admin_user_id);
         $this->assertTrue(\method_exists($this->upgrade, 'addDashboardPage'));
         $addDashboardPage = $this->getReflection($this->upgrade)->getMethod('addDashboardPage');
-        $addDashboardPage->setAccessible(true);
         $addDashboardPage->invoke($this->upgrade);
 
         $settingsPage = $this->getReflection($this->upgrade)->getProperty('settings_page');
-        $settingsPage->setAccessible(true);
         $this->assertTrue(
             \is_string($settingsPage->getValue($this->upgrade)),
             'An admin should have access to view the settings page'
@@ -136,13 +133,11 @@ class UpgradeTest extends WpUnitTestCase
         \set_current_screen($this->getSettingsPage($this->upgrade));
         $this->assertTrue(\method_exists($this->upgrade, 'addDashboardPage'));
         $addDashboardPage = $this->getReflection($this->upgrade)->getMethod('addDashboardPage');
-        $addDashboardPage->setAccessible(true);
         $addDashboardPage->invoke($this->upgrade);
 
         $settingsPage = $this->getReflection($this->upgrade)->getProperty('settings_page');
-        $settingsPage->setAccessible(true);
-        $this->assertTrue(
-            !\is_string($settingsPage->getValue($this->upgrade)),
+        $this->assertNull(
+            $settingsPage->getValue($this->upgrade),
             'An author doesn\'t have access to view the settings page'
         );
     }
@@ -159,11 +154,9 @@ class UpgradeTest extends WpUnitTestCase
 
         \do_action('admin_enqueue_scripts', $this->getSettingsPage($this->upgrade));
         $addDashboardPage = $this->getReflection($this->upgrade)->getMethod('addDashboardPage');
-        $addDashboardPage->setAccessible(true);
         $addDashboardPage->invoke($this->upgrade);
 
         $enqueueScripts = $this->getReflection($this->upgrade)->getMethod('enqueueScripts');
-        $enqueueScripts->setAccessible(true);
         $enqueueScripts->invoke($this->upgrade, $this->getSettingsPage($this->upgrade));
 
         $this->markTestIncomplete('This test has not been fixed yet.');
@@ -194,7 +187,6 @@ class UpgradeTest extends WpUnitTestCase
 
         if (empty($value)) {
             $settings_page = $this->getReflection($upgrade)->getProperty('settings_page');
-            $settings_page->setAccessible(true);
             $value = $settings_page->getValue($upgrade) ?? 'dashboard_page_upgrade-task-runner';
         }
 

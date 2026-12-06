@@ -1,4 +1,6 @@
-<?php declare(strict_types=1);
+<?php
+
+declare(strict_types=1);
 
 namespace TheFrosty\WpUpgradeTaskRunner\Exceptions;
 
@@ -9,5 +11,4 @@ namespace TheFrosty\WpUpgradeTaskRunner\Exceptions;
  */
 class Exception extends \Exception
 {
-
 }
