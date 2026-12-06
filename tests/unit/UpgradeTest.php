@@ -4,13 +4,14 @@ declare(strict_types=1);
 
 namespace TheFrosty\Tests\WpUpgradeTaskRunner;
 
+use PHPUnit\Framework\Attributes\CoversClass;
 use TheFrosty\WpUpgradeTaskRunner\Upgrade;
 
 /**
  * Class UpgradeTest
  * @package TheFrosty\Tests\WpUpgradeTaskRunner
- * @covers \TheFrosty\WpUpgradeTaskRunner\Upgrade
  */
+#[CoversClass(Upgrade::class)]
 class UpgradeTest extends WpUnitTestCase
 {
 
@@ -28,8 +29,8 @@ class UpgradeTest extends WpUnitTestCase
         parent::setUp();
         $this->upgrade = new Upgrade($this->container);
         $this->upgrade->setPlugin($this->plugin);
-        $this->admin_user_id = $this->factory()->user->create(['role' => 'administrator']);
-        $this->author_user_id = $this->factory()->user->create(['role' => 'author']);
+        $this->admin_user_id = $this->createUser('administrator');
+        $this->author_user_id = $this->createUser('author');
     }
 
     /**
@@ -37,10 +38,8 @@ class UpgradeTest extends WpUnitTestCase
      */
     public function tearDown(): void
     {
-        parent::tearDown();
         unset($this->upgrade);
-        \wp_delete_user($this->admin_user_id);
-        \wp_delete_user($this->author_user_id);
+        parent::tearDown();
     }
 
     /**

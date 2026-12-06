@@ -79,7 +79,7 @@ jobs:
           extensions-cache-key: run-phpunit-${{ matrix.wp-version }}-${{ matrix.php-version }}
           php-version: ${{ matrix.php-version }}
           token: ${{ secrets.GITHUB_TOKEN }}
-          tools: 'composer, phpunit:9'
+          tools: 'composer, phpunit:11'
 
       - name: Setup WordPress ${{ matrix.wp-version }}
         run: |

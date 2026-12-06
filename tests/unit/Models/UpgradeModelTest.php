@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace TheFrosty\Tests\WpUpgradeTaskRunner\Models;
 
 use DateTime;
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use TheFrosty\Tests\WpUpgradeTaskRunner\WpUnitTestCase;
 use TheFrosty\WpUpgradeTaskRunner\Exceptions\Exception;
 use TheFrosty\WpUpgradeTaskRunner\Models\UpgradeModel;
@@ -14,9 +16,9 @@ use TheFrosty\WpUpgradeTaskRunner\Tasks\ExampleMigrationTask;
 /**
  * Class UpgradeModelTest
  * @package TheFrosty\Tests\WpUpgradeTaskRunner\Models
- * @covers \TheFrosty\WpUpgradeTaskRunner\Models\UpgradeModel
- * @covers \TheFrosty\WpUpgradeTaskRunner\Models\UpgradeModelFactory
  */
+#[CoversClass(UpgradeModel::class)]
+#[CoversClass(UpgradeModelFactory::class)]
 class UpgradeModelTest extends WpUnitTestCase
 {
 
@@ -41,8 +43,8 @@ class UpgradeModelTest extends WpUnitTestCase
     /**
      * Test a missing (or null) required field throws, and the factory returns null.
      * @param string $field
-     * @dataProvider requiredFieldsProvider
      */
+    #[DataProvider('requiredFieldsProvider')]
     public function testMissingRequiredField(string $field): void
     {
         $fields = self::getFields();
