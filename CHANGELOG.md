@@ -11,6 +11,12 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 - TypeError on the settings page with exactly one registered task: `do_action()` unwraps a first argument that's
   an array of one object, so `TAG_SETTINGS_PAGE_LOADED` listeners got the model instead of the array; it's now
   fired with `do_action_ref_array()` [#107](https://github.com/thefrosty/wp-upgrade-task-runner/issues/107).
+- "Serialization of '...@anonymous' is not allowed" when running a task registered as an anonymous class: the cron
+  event's arg was the whole `UpgradeModel`, task object included, and cron args are serialized. Tasks are now
+  scheduled on one hook, `TaskSchedule::HOOK` (`wp_upgrade_task_runner/run_task`), with scalar args (the task's
+  option key & user ID), and looked up by key when the event runs. The `$class` argument of `scheduleEvent()` &
+  `clearScheduledEvent()` is no longer used. Events scheduled by 3.0.x before updating still run
+  [#110](https://github.com/thefrosty/wp-upgrade-task-runner/issues/110).
 
 ### Changed
 - `ExampleMigrationTask`'s `DATE`, `DESCRIPTION` & `TITLE` constants are typed `string`; task classes can type

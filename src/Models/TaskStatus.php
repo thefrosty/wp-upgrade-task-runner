@@ -6,9 +6,8 @@ namespace TheFrosty\WpUpgradeTaskRunner\Models;
 
 use TheFrosty\WpUpgradeTaskRunner\Option;
 use TheFrosty\WpUpgradeTaskRunner\Tasks\TaskProgress;
+use TheFrosty\WpUpgradeTaskRunner\Tasks\TaskSchedule;
 use function __;
-use function _get_cron_array;
-use function is_array;
 
 /**
  * The status of a registered task.
@@ -36,7 +35,7 @@ enum TaskStatus: string
             return self::Running;
         }
 
-        return self::isScheduled($model->getTaskRunner()::class) ? self::Scheduled : self::Pending;
+        return TaskSchedule::isScheduled($model) ? self::Scheduled : self::Pending;
     }
 
     /**
@@ -67,28 +66,5 @@ enum TaskStatus: string
             self::Running => 'dashicons-update spin',
             self::Completed => 'dashicons-yes',
         };
-    }
-
-    /**
-     * Is a (single) cron event scheduled for the task runner's hook?
-     * The hook is matched regardless of its args: the scheduled model carries the user ID of whoever ran it, so
-     * `wp_next_scheduled($hook, [$model])` with a freshly loaded model would never match.
-     * @param string $hook The task runner's class name.
-     * @return bool
-     */
-    private static function isScheduled(string $hook): bool
-    {
-        $crons = _get_cron_array();
-        if (!is_array($crons)) {
-            return false;
-        }
-
-        foreach ($crons as $events) {
-            if (isset($events[$hook])) {
-                return true;
-            }
-        }
-
-        return false;
     }
 }
