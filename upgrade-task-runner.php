@@ -24,6 +24,7 @@ const VERSION = '3.0.0';
 use TheFrosty\WpUpgradeTaskRunner\Cli\DispatchTasks;
 use TheFrosty\WpUpgradeTaskRunner\Upgrade\DbUpgrade;
 use TheFrosty\WpUpgradeTaskRunner\Upgrade\TaskCountCheck;
+use TheFrosty\WpUpgradeTaskRunner\Upgrade\WeeklyCleanup;
 use TheFrosty\WpUtilities\Plugin\PluginFactory;
 use TheFrosty\WpUtilities\WpAdmin\DisablePluginUpdateCheck;
 use function add_action;
@@ -48,6 +49,7 @@ $plugin
         args: [$container]
     )
     ->addOnHook(DbUpgrade::class, 'admin_menu', admin_only: true)
-    ->addOnHook(TaskCountCheck::class, 'admin_menu', admin_only: true);
+    ->addOnHook(TaskCountCheck::class, 'admin_menu', admin_only: true)
+    ->add(new WeeklyCleanup($container));
 
 add_action('plugins_loaded', $plugin->initialize(...), 5);

@@ -32,6 +32,13 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 - Long task descriptions open in a native `<dialog>`; `assets/dialog.js` and the jQuery UI Dialog dependency are
   removed. Descriptions are now escaped (`wp_kses_post()`; the shortened preview is plain text).
 
+### Added
+- Weekly cleanup: once a week, on an admin page load by a user who can run tasks, completed tasks that are no
+  longer registered are archived to the legacy option (`Option::OPTION_LEGACY`), keeping the pending count right.
+  Disable it with the `wp_upgrade_task_runner/weekly_cleanup` filter; `wp_upgrade_task_runner/tasks_archived`
+  fires with the archived keys [#2](https://github.com/thefrosty/wp-upgrade-task-runner/issues/2).
+- `Option::archiveUnregistered()` & `Option::getLegacyOptions()` (shared by the weekly cleanup & `TaskCountCheck`).
+
 ### Changed
 - Code updated to PHP 8.4: typed class constants, constructor property promotion, `readonly` properties,
   `match`, `array_find()`, first-class callables, `new` without parentheses, `DateTimeImmutable`.

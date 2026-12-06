@@ -6,16 +6,12 @@ namespace TheFrosty\WpUpgradeTaskRunner\Upgrade;
 
 use Symfony\Component\HttpFoundation\Request;
 use TheFrosty\WpUpgradeTaskRunner\Option;
-use function array_map;
 use function count;
 use function esc_html__;
 use function esc_url;
-use function get_option;
-use function in_array;
 use function printf;
 use function remove_query_arg;
 use function sprintf;
-use function update_option;
 use function wp_doing_ajax;
 use function wp_nonce_url;
 use function wp_safe_redirect;
@@ -30,7 +26,7 @@ class TaskCountCheck extends AbstractUpgrade
 
     public const string NONCE_ACTION = self::class;
     public const string NONCE_NAME = '_wputr_cc_nonce';
-    public const string OPTION_NAME = '_wp_upgrade_task_runner_legacy';
+    public const string OPTION_NAME = Option::OPTION_LEGACY;
 
     /**
      * Completed tasks (the saved options).
@@ -94,29 +90,9 @@ class TaskCountCheck extends AbstractUpgrade
             return;
         }
 
-        $new_options = [];
-        $legacy_tasks = $this->getLegacyOptions();
-        $model_keys = array_map(Option::getOptionKey(...), $this->models);
-        foreach (Option::getOptions() as $option_key => $task) {
-            if (in_array($option_key, $model_keys, true)) {
-                $new_options[$option_key] = $task;
-                continue;
-            }
-            $legacy_tasks[$option_key] = $task;
-        }
-        Option::updateOption($new_options);
-        update_option(self::OPTION_NAME, $legacy_tasks, false);
+        Option::archiveUnregistered($this->models);
         wp_safe_redirect(remove_query_arg(self::NONCE_NAME));
         exit;
-    }
-
-    /**
-     * Get the legacy options. (Private until used outside this class).
-     * @return array
-     */
-    private function getLegacyOptions(): array
-    {
-        return (array)get_option(self::OPTION_NAME, []);
     }
 
     /**
