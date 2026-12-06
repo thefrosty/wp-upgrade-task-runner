@@ -73,8 +73,8 @@ class TaskCountCheck extends AbstractUpgrade
             '<div class="update-nag"><a href="%s">%s</a><br><small>%s</small></div>',
             esc_url(wp_nonce_url($this->request->getRequestUri(), self::NONCE_ACTION, self::NONCE_NAME)),
             esc_html__(
-                'The registered task count is different than the count in the database, ' .
-                'please click here to remove old tasks.',
+                // phpcs:ignore Generic.Files.LineLength.TooLong
+                'The registered task count is different than the count in the database, please click here to remove old tasks.',
                 'wp-upgrade-task-runner'
             ),
             sprintf(

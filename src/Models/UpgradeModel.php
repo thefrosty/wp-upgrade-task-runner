@@ -117,7 +117,9 @@ class UpgradeModel extends BaseModel implements Countable, UpgradeModelInterface
     }
 
     /**
-     * {@inheritDoc}
+     * Returns date formatted according to given format.
+     * @param string|null $format Defaults to `DateTimeInterface::ATOM`; null uses the site's date format.
+     * @return string
      */
     public function getDateFormat(?string $format = DateTimeInterface::ATOM): string
     {
@@ -125,7 +127,8 @@ class UpgradeModel extends BaseModel implements Countable, UpgradeModelInterface
     }
 
     /**
-     * {@inheritDoc}
+     * Get the DateTime object of the upgrade (creation) date.
+     * @return DateTime
      */
     public function getDate(): DateTime
     {
@@ -133,7 +136,8 @@ class UpgradeModel extends BaseModel implements Countable, UpgradeModelInterface
     }
 
     /**
-     * {@inheritDoc}
+     * Set the upgrade (creation) date.
+     * @param DateTime $date
      */
     public function setDate(DateTime $date): void
     {
@@ -141,7 +145,8 @@ class UpgradeModel extends BaseModel implements Countable, UpgradeModelInterface
     }
 
     /**
-     * {@inheritDoc}
+     * Get the title of the migration/upgrade.
+     * @return string
      */
     public function getTitle(): string
     {
@@ -149,7 +154,8 @@ class UpgradeModel extends BaseModel implements Countable, UpgradeModelInterface
     }
 
     /**
-     * {@inheritDoc}
+     * Set the title of the migration/upgrade.
+     * @param string $title
      */
     public function setTitle(string $title): void
     {
@@ -157,7 +163,8 @@ class UpgradeModel extends BaseModel implements Countable, UpgradeModelInterface
     }
 
     /**
-     * {@inheritDoc}
+     * Get the user ID who initiated the task.
+     * @return int
      */
     public function getUserId(): int
     {
@@ -165,7 +172,8 @@ class UpgradeModel extends BaseModel implements Countable, UpgradeModelInterface
     }
 
     /**
-     * {@inheritDoc}
+     * Set the user ID who initiated the task.
+     * @param int $user_id
      */
     public function setUserId(int $user_id): void
     {
@@ -173,7 +181,8 @@ class UpgradeModel extends BaseModel implements Countable, UpgradeModelInterface
     }
 
     /**
-     * {@inheritDoc}
+     * Get the description of the migration/upgrade.
+     * @return string
      */
     public function getDescription(): string
     {
@@ -181,7 +190,8 @@ class UpgradeModel extends BaseModel implements Countable, UpgradeModelInterface
     }
 
     /**
-     * {@inheritDoc}
+     * Set the description of the migration/upgrade.
+     * @param string $description
      */
     public function setDescription(string $description): void
     {
@@ -189,7 +199,8 @@ class UpgradeModel extends BaseModel implements Countable, UpgradeModelInterface
     }
 
     /**
-     * {@inheritDoc}
+     * Get the task runner.
+     * @return TaskRunnerInterface
      */
     public function getTaskRunner(): TaskRunnerInterface
     {
@@ -197,7 +208,8 @@ class UpgradeModel extends BaseModel implements Countable, UpgradeModelInterface
     }
 
     /**
-     * {@inheritDoc}
+     * Set the task runner.
+     * @param TaskRunnerInterface $task_runner
      */
     public function setTaskRunner(TaskRunnerInterface $task_runner): void
     {
