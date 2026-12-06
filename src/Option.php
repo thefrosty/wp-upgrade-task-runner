@@ -6,12 +6,14 @@ namespace TheFrosty\WpUpgradeTaskRunner;
 
 use TheFrosty\WpUpgradeTaskRunner\Models\UpgradeModel;
 use function array_diff_key;
+use function array_any;
 use function array_flip;
 use function array_intersect_key;
 use function array_keys;
 use function array_map;
 use function array_replace;
 use function get_option;
+use function is_array;
 use function sanitize_title_with_dashes;
 use function str_replace;
 use function update_option;
@@ -61,13 +63,16 @@ class Option
     /**
      * Move completed tasks that are no longer registered from the options to the legacy option (for safe keeping),
      * so they stop counting against the pending task count. Does nothing when no tasks are registered, since that
-     * usually means they weren't loaded for this request rather than that they were all removed.
+     * usually means they weren't loaded for this request rather than that they were all removed, or while v1
+     * entries still need `DbUpgrade`.
      * @param UpgradeModel[] $models The registered task models.
      * @return string[] The option keys of the archived tasks.
      */
     public static function archiveUnregistered(array $models): array
     {
-        if (empty($models)) {
+        // v1 entries are keyed by title, so none match a registered key: archiving them before `DbUpgrade` converts
+        // them would make those (completed) tasks pending again.
+        if (empty($models) || self::hasV1Entries()) {
             return [];
         }
 
@@ -91,6 +96,16 @@ class Option
     public static function getLegacyOptions(): array
     {
         return (array)get_option(self::OPTION_LEGACY, []);
+    }
+
+    /**
+     * Does the option still hold v1 entries? v1 saved `sanitize_title($title) => 'date string'`; v2 saves
+     * `{task class slug} => [date, task_runner, user]` (see `AbstractTaskRunner::complete()`).
+     * @return bool
+     */
+    public static function hasV1Entries(): bool
+    {
+        return array_any(self::getOptions(), static fn(mixed $value): bool => !is_array($value));
     }
 
     /**
