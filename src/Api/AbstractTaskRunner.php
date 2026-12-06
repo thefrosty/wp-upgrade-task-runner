@@ -34,8 +34,9 @@ abstract class AbstractTaskRunner implements TaskRunnerInterface
 {
 
     /**
-     * These constants are overridden by each task (with a string). They're intentionally left untyped: typing them
-     * here would force every existing task class to declare a matching constant type.
+     * These constants are overridden by each task with a string. They're intentionally left untyped here: a typed
+     * parent constant is a fatal error for any child that redeclares it untyped, which would break every existing
+     * task class. Tasks can (and should) type theirs: `public const string DATE = '2026-12-06';`.
      */
     public const DATE = null;
     public const DESCRIPTION = null;

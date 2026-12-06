@@ -17,10 +17,10 @@ use TheFrosty\WpUpgradeTaskRunner\Models\UpgradeModel;
 class ExampleMigrationTask extends AbstractTaskRunner
 {
 
-    public const DATE = '2018-05-23';
-    public const DESCRIPTION = 'This is an example upgrade/migration task. It does not do anything 
+    public const string DATE = '2018-05-23';
+    public const string DESCRIPTION = 'This is an example upgrade/migration task. It does not do anything 
     except sleep for five seconds before it "completes" its task.';
-    public const TITLE = 'Example Migration Task';
+    public const string TITLE = 'Example Migration Task';
     private const int STEPS = 5;
     private const int STEP_SECONDS = 1;
     private const int PERCENT = 100;
