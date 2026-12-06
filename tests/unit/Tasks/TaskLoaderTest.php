@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace TheFrosty\Tests\WpUpgradeTaskRunner\Tasks;
 
-use PHPUnit\Framework\Attributes\CoversClass;
 use stdClass;
 use TheFrosty\Tests\WpUpgradeTaskRunner\WpUnitTestCase;
 use TheFrosty\WpUpgradeTaskRunner\Api\AbstractTaskRunner;
@@ -23,8 +22,8 @@ use function remove_all_filters;
 /**
  * Class TaskLoaderTest
  * @package TheFrosty\Tests\WpUpgradeTaskRunner\Tasks
+ * @covers \TheFrosty\WpUpgradeTaskRunner\Tasks\TaskLoader
  */
-#[CoversClass(TaskLoader::class)]
 class TaskLoaderTest extends WpUnitTestCase
 {
 

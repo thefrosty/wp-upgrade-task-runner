@@ -24,8 +24,9 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
   `match`, `array_find()`, first-class callables, `new` without parentheses, `DateTimeImmutable`.
 - `TaskLoader::registerFields()` is now public, replacing the reflection calls in AJAX & CLI.
 - Required `UpgradeModel` fields must be non-null; invalid tasks are skipped instead of registering `null` fields.
-- Dev dependencies: PHPUnit `^11.5`, `yoast/phpunit-polyfills` `^4.0`, `wpcs` `^3.1`, and Rector `^2.8`
-  (`composer refactor`). CI runs PHPCS on PHP 8.4 & 8.5 and PHPUnit on 8.4.
+- Dev dependencies: PHPUnit `^9.6` (the newest the WordPress test suite supports; `^10` never ran),
+  `yoast/phpunit-polyfills` `^4.0`, `wpcs` `^3.1`, and Rector `^2.8` (`composer refactor`).
+  CI runs PHPCS on PHP 8.4 & 8.5 and PHPUnit on 8.4.
 
 ### Fixed
 - AJAX "Run" requests never verified their nonce (the check was inverted and read the wrong request key).

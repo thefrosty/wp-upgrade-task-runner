@@ -26,6 +26,7 @@ use const WP_CLI;
 /**
  * Class AbstractTaskRunner
  * @package TheFrosty\WpUpgradeTaskRunner\Api
+ *
  * phpcs:disable SlevomatCodingStandard.Classes.SuperfluousAbstractClassNaming.SuperfluousPrefix
  */
 abstract class AbstractTaskRunner implements TaskRunnerInterface

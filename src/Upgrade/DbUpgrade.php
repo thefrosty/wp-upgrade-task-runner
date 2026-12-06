@@ -46,7 +46,8 @@ class DbUpgrade extends AbstractUpgrade
         $this->models = $models;
         $this->request = $request;
         $this->db_version = Option::getVersion();
-        if (wp_doing_ajax() ||
+        if (
+            wp_doing_ajax() ||
             !$request->query->has(self::NONCE_NAME) ||
             !wp_verify_nonce($request->query->getString(self::NONCE_NAME), self::NONCE_ACTION) ||
             empty($this->db_version)

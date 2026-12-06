@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace TheFrosty\WpUpgradeTaskRunner\Upgrade;
 
 use Symfony\Component\HttpFoundation\Request;
-use TheFrosty\WpUpgradeTaskRunner\Models\UpgradeModel;
 use TheFrosty\WpUpgradeTaskRunner\Option;
 use function array_map;
 use function count;
@@ -35,13 +34,13 @@ class TaskCountCheck extends AbstractUpgrade
 
     /**
      * Completed tasks (the saved options).
-     * @var array $completed_tasks
+     * @var array<string, array|string> $completed_tasks
      */
     private array $completed_tasks = [];
 
     /**
      * Update the DB.
-     * @param UpgradeModel[] $models
+     * @param \TheFrosty\WpUpgradeTaskRunner\Models\UpgradeModel[] $models
      * @param Request $request
      */
     protected function maybeRunUpgrade(array $models, Request $request): void
@@ -49,7 +48,8 @@ class TaskCountCheck extends AbstractUpgrade
         $this->models = $models;
         $this->request = $request;
         $this->completed_tasks = Option::getOptions();
-        if (wp_doing_ajax() ||
+        if (
+            wp_doing_ajax() ||
             !$request->query->has(self::NONCE_NAME) ||
             !wp_verify_nonce($request->query->getString(self::NONCE_NAME), self::NONCE_ACTION)
         ) {
@@ -73,7 +73,8 @@ class TaskCountCheck extends AbstractUpgrade
             '<div class="update-nag"><a href="%s">%s</a><br><small>%s</small></div>',
             esc_url(wp_nonce_url($this->request->getRequestUri(), self::NONCE_ACTION, self::NONCE_NAME)),
             esc_html__(
-                'The registered task count is different then the count in the database, please click here to remove old tasks.',
+                'The registered task count is different than the count in the database, ' .
+                'please click here to remove old tasks.',
                 'wp-upgrade-task-runner'
             ),
             sprintf(

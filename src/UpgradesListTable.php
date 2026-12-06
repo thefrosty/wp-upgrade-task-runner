@@ -53,6 +53,7 @@ use function wpautop;
  * Class UpgradesListTable
  *
  * @package TheFrosty\WpUpgradeTaskRunner
+ *
  * phpcs:disable PSR1.Methods.CamelCapsMethodName.NotCamelCaps
  * phpcs:disable Generic.Commenting.DocComment.SpacingAfterTagGroup
  * phpcs:disable SlevomatCodingStandard.TypeHints.ParameterTypeHint.MissingNativeTypeHint
@@ -88,8 +89,8 @@ class UpgradesListTable extends WP_List_Table
     public function __construct(private readonly ContainerInterface $container)
     {
         parent::__construct([
-            'singular' => __('Upgrade', 'wp-upgrade-task-runner'), // Singular name of the listed records
-            'plural' => __('Upgrades', 'wp-upgrade-task-runner'), // Plural name of the listed records
+            'singular' => __('Upgrade', 'wp-upgrade-task-runner'), // Singular name of the listed records.
+            'plural' => __('Upgrades', 'wp-upgrade-task-runner'), // Plural name of the listed records.
             'ajax' => false, // Does this table support ajax?
         ]);
     }
@@ -211,7 +212,7 @@ data-action="%2$s" data-item="%3$s" data-nonce="%4$s">%5$s</a>',
             $actions = ['run' => '<a href="javascript:void(0)">You don\'t have permissions to run this task</a>'];
         }
 
-        // Return the title contents
+        // Return the title contents.
         return sprintf('%1$s %2$s', $item->getTitle(), $this->row_actions($actions));
     }
 

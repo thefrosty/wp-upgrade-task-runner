@@ -67,7 +67,8 @@ class DispatchTasks implements WpHooksInterface
      *
      * @param array $args
      * @param array $assoc_args
-     * @phpcs:disable SlevomatCodingStandard.Functions.UnusedParameter.UnusedParameter
+     *
+     * phpcs:disable SlevomatCodingStandard.Functions.UnusedParameter.UnusedParameter
      */
     private function dispatchTaskRunner(array $args, array $assoc_args): void
     {

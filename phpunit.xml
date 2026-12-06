@@ -1,14 +1,17 @@
 <?xml version="1.0" encoding="UTF-8"?>
+<!-- PHPUnit 9.6: the WordPress test suite (WP_UnitTestCase) doesn't support PHPUnit 10+. -->
 <phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
          xsi:noNamespaceSchemaLocation="vendor/phpunit/phpunit/phpunit.xsd"
          bootstrap="tests/bootstrap.php"
-         cacheDirectory="tests/.phpunit.cache"
+         cacheResultFile="tests/.phpunit.cache/test-results"
          backupGlobals="false"
          colors="true"
-         displayDetailsOnPhpunitDeprecations="true"
-         displayDetailsOnTestsThatTriggerDeprecations="true">
+         convertDeprecationsToExceptions="true">
 
-    <coverage>
+    <coverage processUncoveredFiles="false">
+        <include>
+            <directory suffix=".php">src</directory>
+        </include>
         <report>
             <clover outputFile="tests/clover.xml"/>
         </report>
@@ -20,12 +23,6 @@
         <env name="WP_TESTS_PHPUNIT_POLYFILLS_PATH" value="vendor/yoast/phpunit-polyfills"/>
         <env name="XDEBUG_MODE" value="coverage"/>
     </php>
-
-    <source>
-        <include>
-            <directory suffix=".php">src</directory>
-        </include>
-    </source>
 
     <testsuites>
         <testsuite name="unit">

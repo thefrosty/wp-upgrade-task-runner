@@ -209,10 +209,8 @@ class Upgrade extends AbstractHookProvider implements HttpFoundationRequestInter
             return;
         }
 
-        if (!wp_verify_nonce(
-            $query->getString(self::NONCE_NAME),
-            $this->getNonceKeyValue(rawurldecode($query->getString(self::REQUEST_ITEM)))
-        )) {
+        $nonce_action = $this->getNonceKeyValue(rawurldecode($query->getString(self::REQUEST_ITEM)));
+        if (!wp_verify_nonce($query->getString(self::NONCE_NAME), $nonce_action)) {
             return;
         }
 
@@ -233,11 +231,8 @@ class Upgrade extends AbstractHookProvider implements HttpFoundationRequestInter
             wp_send_json_error(['error' => 'bad request']);
         }
 
-        if (!check_ajax_referer(
-            $this->getNonceKeyValue($request->getString(self::REQUEST_ITEM)),
-            self::NONCE_NAME,
-            false
-        )) {
+        $nonce_action = $this->getNonceKeyValue($request->getString(self::REQUEST_ITEM));
+        if (!check_ajax_referer($nonce_action, self::NONCE_NAME, false)) {
             wp_send_json_error(['error' => 'bad nonce']);
         }
 

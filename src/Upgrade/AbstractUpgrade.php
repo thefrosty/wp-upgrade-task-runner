@@ -6,7 +6,6 @@ namespace TheFrosty\WpUpgradeTaskRunner\Upgrade;
 
 use LogicException;
 use Symfony\Component\HttpFoundation\Request;
-use TheFrosty\WpUpgradeTaskRunner\Models\UpgradeModel;
 use TheFrosty\WpUpgradeTaskRunner\Upgrade;
 use TheFrosty\WpUtilities\Plugin\HooksTrait;
 use TheFrosty\WpUtilities\Plugin\WpHooksInterface;
@@ -16,6 +15,7 @@ use function current_user_can;
 /**
  * Class AbstractUpgrade
  * @package TheFrosty\WpUpgradeTaskRunner\Upgrade
+ *
  * phpcs:disable SlevomatCodingStandard.Classes.SuperfluousAbstractClassNaming.SuperfluousPrefix
  */
 abstract class AbstractUpgrade implements WpHooksInterface
@@ -28,7 +28,7 @@ abstract class AbstractUpgrade implements WpHooksInterface
 
     /**
      * Array of UpgradeModel objects.
-     * @var UpgradeModel[] $models
+     * @var \TheFrosty\WpUpgradeTaskRunner\Models\UpgradeModel[] $models
      */
     protected array $models = [];
 
@@ -60,7 +60,7 @@ abstract class AbstractUpgrade implements WpHooksInterface
 
     /**
      * Update the DB.
-     * @param UpgradeModel[] $models
+     * @param \TheFrosty\WpUpgradeTaskRunner\Models\UpgradeModel[] $models
      * @param Request $request
      */
     abstract protected function maybeRunUpgrade(array $models, Request $request): void;

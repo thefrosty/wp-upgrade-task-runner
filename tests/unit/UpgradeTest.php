@@ -4,14 +4,13 @@ declare(strict_types=1);
 
 namespace TheFrosty\Tests\WpUpgradeTaskRunner;
 
-use PHPUnit\Framework\Attributes\CoversClass;
 use TheFrosty\WpUpgradeTaskRunner\Upgrade;
 
 /**
  * Class UpgradeTest
  * @package TheFrosty\Tests\WpUpgradeTaskRunner
+ * @covers \TheFrosty\WpUpgradeTaskRunner\Upgrade
  */
-#[CoversClass(Upgrade::class)]
 class UpgradeTest extends WpUnitTestCase
 {
 

@@ -11,6 +11,7 @@ use TheFrosty\WpUpgradeTaskRunner\Models\UpgradeModel;
  * Class ExampleMigrationTask
  *
  * @package TheFrosty\WpUpgradeTaskRunner\Tasks
+ *
  * phpcs:disable WordPress.PHP.DevelopmentFunctions.error_log_error_log
  */
 class ExampleMigrationTask extends AbstractTaskRunner

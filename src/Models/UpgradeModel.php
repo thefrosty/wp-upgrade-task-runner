@@ -40,7 +40,7 @@ class UpgradeModel extends BaseModel implements Countable, UpgradeModelInterface
 
     /**
      * Model fields.
-     * @var array[] $model
+     * @var array<int, array<string, mixed>> $model
      */
     private array $model = [];
 
@@ -116,56 +116,89 @@ class UpgradeModel extends BaseModel implements Countable, UpgradeModelInterface
         return [self::FIELD_DATE];
     }
 
+    /**
+     * {@inheritDoc}
+     */
     public function getDateFormat(?string $format = DateTimeInterface::ATOM): string
     {
         return $this->date->format($format ?? (string)get_option('date_format'));
     }
 
+    /**
+     * {@inheritDoc}
+     */
     public function getDate(): DateTime
     {
         return $this->date;
     }
 
+    /**
+     * {@inheritDoc}
+     */
     public function setDate(DateTime $date): void
     {
         $this->date = $date;
     }
 
+    /**
+     * {@inheritDoc}
+     */
     public function getTitle(): string
     {
         return $this->title;
     }
 
+    /**
+     * {@inheritDoc}
+     */
     public function setTitle(string $title): void
     {
         $this->title = $title;
     }
 
+    /**
+     * {@inheritDoc}
+     */
     public function getUserId(): int
     {
         return $this->user_id;
     }
 
+    /**
+     * {@inheritDoc}
+     */
     public function setUserId(int $user_id): void
     {
         $this->user_id = $user_id;
     }
 
+    /**
+     * {@inheritDoc}
+     */
     public function getDescription(): string
     {
         return $this->description;
     }
 
+    /**
+     * {@inheritDoc}
+     */
     public function setDescription(string $description): void
     {
         $this->description = $description;
     }
 
+    /**
+     * {@inheritDoc}
+     */
     public function getTaskRunner(): TaskRunnerInterface
     {
         return $this->task_runner;
     }
 
+    /**
+     * {@inheritDoc}
+     */
     public function setTaskRunner(TaskRunnerInterface $task_runner): void
     {
         $this->task_runner = $task_runner;

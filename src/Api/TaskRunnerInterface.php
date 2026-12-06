@@ -10,6 +10,7 @@ use TheFrosty\WpUpgradeTaskRunner\Models\UpgradeModel;
  * Interface TaskRunnerInterface
  *
  * @package TheFrosty\WpUpgradeTaskRunner\Api
+ *
  * phpcs:disable SlevomatCodingStandard.Classes.SuperfluousAbstractClassNaming.SuperfluousPrefix
  */
 interface TaskRunnerInterface

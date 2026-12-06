@@ -17,6 +17,7 @@ class ServiceProvider extends DefaultServiceProvider
 {
 
     /**
+     * Container ID of the current request.
      * @deprecated 3.0.0 Use `DefaultServiceProvider::REQUEST` (or `Request::class`).
      */
     public const string HTTP_FOUNDATION_REQUEST = self::REQUEST;
