@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace TheFrosty\WpUpgradeTaskRunner;
 
 use TheFrosty\WpUpgradeTaskRunner\Models\UpgradeModel;
-use function array_diff_key;
 use function array_any;
+use function array_diff_key;
 use function array_flip;
 use function array_intersect_key;
 use function array_keys;
