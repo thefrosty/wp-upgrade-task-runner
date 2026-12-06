@@ -54,6 +54,25 @@ use TheFrosty\WpUpgradeTaskRunner\Tasks\TaskLoader;
 When a class is added, it needs to have a few pre-defined class values. Both the DATE and TITLE constant are required
 to be unique. These are what registers a one off cron task when manually _running_ the task from the admin page.
 
+```php
+use TheFrosty\WpUpgradeTaskRunner\Api\AbstractTaskRunner;
+use TheFrosty\WpUpgradeTaskRunner\Models\UpgradeModel;
+
+class SomeCustomTask extends AbstractTaskRunner
+{
+    public const string DATE = '2026-12-06';
+    public const string DESCRIPTION = 'What this task does.';
+    public const string TITLE = 'Some Custom Task';
+
+    public function dispatch(UpgradeModel $model): void
+    {
+        // ...the migration...
+        $this->clearScheduledEvent(static::class, $model);
+        $this->complete($model);
+    }
+}
+```
+
 ### Reporting progress
 
 When a task is run from the admin page, its row shows its status live (scheduled, running, completed) via the

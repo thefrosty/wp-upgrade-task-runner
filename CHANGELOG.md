@@ -6,7 +6,32 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 
 ## Unreleased
 
-## [3.0.0] - Unreleased
+## [3.0.2] - 2026-12-06
+### Fixed
+- TypeError on the settings page with exactly one registered task: `do_action()` unwraps a first argument that's
+  an array of one object, so `TAG_SETTINGS_PAGE_LOADED` listeners got the model instead of the array; it's now
+  fired with `do_action_ref_array()` [#107](https://github.com/thefrosty/wp-upgrade-task-runner/issues/107).
+- "Serialization of '...@anonymous' is not allowed" when running a task registered as an anonymous class: the cron
+  event's arg was the whole `UpgradeModel`, task object included, and cron args are serialized. Tasks are now
+  scheduled on one hook, `TaskSchedule::HOOK` (`wp_upgrade_task_runner/run_task`), with scalar args (the task's
+  option key & user ID), and looked up by key when the event runs. The `$class` argument of `scheduleEvent()` &
+  `clearScheduledEvent()` is no longer used. Events scheduled by 3.0.x before updating still run
+  [#110](https://github.com/thefrosty/wp-upgrade-task-runner/issues/110).
+
+### Changed
+- `ExampleMigrationTask`'s `DATE`, `DESCRIPTION` & `TITLE` constants are typed `string`; task classes can type
+  theirs the same way. `AbstractTaskRunner`'s stay untyped, since typing them would be a fatal error for every
+  existing task that declares them untyped.
+
+## [3.0.1] - 2026-12-06
+### Fixed
+- The "Upgrade Task DB needs to be updated" notice showed on every install (fresh ones included) and clicking it
+  did nothing: it showed whenever no DB version was saved, but the upgrade only ran when one *was* saved. It now
+  only shows while the option holds v1 entries; otherwise the DB version is recorded quietly. The upgrade keeps
+  v2 entries, and archives v1 entries for unregistered tasks (instead of dropping them).
+- The weekly & task-count cleanups no longer archive v1 entries before `DbUpgrade` converts them.
+
+## [3.0.0] - 2026-12-06
 ### Breaking
 - PHP minimum version is now `8.4` (WordPress `6.9`+).
 - Requires `thefrosty/wp-utilities` `^4.3.1`; Pimple is replaced with a PSR-11 container (`php-di/php-di`).
@@ -31,8 +56,6 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 - `assets/upgrades.js` is plain JavaScript (no jQuery); it uses `fetch()` and the Heartbeat's `wp.hooks` actions.
 - Long task descriptions open in a native `<dialog>`; `assets/dialog.js` and the jQuery UI Dialog dependency are
   removed. Descriptions are now escaped (`wp_kses_post()`; the shortened preview is plain text).
-
-### Added
 - Weekly cleanup: once a week, on an admin page load by a user who can run tasks, completed tasks that are no
   longer registered are archived to the legacy option (`Option::OPTION_LEGACY`), keeping the pending count right.
   Disable it with the `wp_upgrade_task_runner/weekly_cleanup` filter; `wp_upgrade_task_runner/tasks_archived`
@@ -49,14 +72,6 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
   CI runs PHPCS on PHP 8.4 & 8.5 and PHPUnit on 8.4.
 
 ### Fixed
-- TypeError on the settings page with exactly one registered task: `do_action()` unwraps a first argument that's
-  an array of one object, so `TAG_SETTINGS_PAGE_LOADED` listeners got the model instead of the array; it's now
-  fired with `do_action_ref_array()` [#107](https://github.com/thefrosty/wp-upgrade-task-runner/issues/107).
-- The "Upgrade Task DB needs to be updated" notice showed on every install (fresh ones included) and clicking it
-  did nothing: it showed whenever no DB version was saved, but the upgrade only ran when one *was* saved. It now
-  only shows while the option holds v1 entries; otherwise the DB version is recorded quietly. The upgrade keeps
-  v2 entries, and archives v1 entries for unregistered tasks (instead of dropping them).
-- The weekly & task-count cleanups no longer archive v1 entries before `DbUpgrade` converts them.
 - The admin page never showed a task as scheduled after a reload (the scheduled check didn't match the event's
   args).
 - AJAX "Run" requests never verified their nonce (the check was inverted and read the wrong request key).

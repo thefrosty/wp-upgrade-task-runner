@@ -14,10 +14,12 @@ use TheFrosty\WpUpgradeTaskRunner\Upgrade;
 use TheFrosty\WpUpgradeTaskRunner\UpgradesListTable;
 use TheFrosty\WpUtilities\Plugin\HooksTrait;
 use TheFrosty\WpUtilities\Plugin\WpHooksInterface;
+use function absint;
 use function add_action;
 use function apply_filters;
 use function array_column;
 use function array_filter;
+use function array_find;
 use function array_map;
 use function array_values;
 use function esc_attr;
@@ -128,12 +130,16 @@ class TaskLoader implements IteratorAggregate, WpHooksInterface
     }
 
     /**
-     * Create the action listener for all tasks based on their class name to dispatch their
-     * actions. Be sure that no tasks which have been saved into the DB run again.
-     * While a task's cron event runs it's tracked in `TaskProgress`, so the admin page can show it as running.
+     * Listen for scheduled tasks (`TaskSchedule::HOOK`). Tasks that have already run (saved in the DB) never run again.
+     * While a task runs it's tracked in `TaskProgress`, so the admin page can show it as running.
+     *
+     * Each task class also keeps its pre-3.0.2 listener (hooked to the class name, with the model as the arg), so an
+     * event scheduled before updating still runs.
      */
     protected function registerTasksListeners(): void
     {
+        $this->addAction(TaskSchedule::HOOK, [$this, 'runScheduledTask'], 10, 2);
+
         $completed = array_column(Option::getOptions(), Option::SETTING_TASK_RUNNER);
         foreach ($this as $task_runner) {
             $tag = $task_runner::class;
@@ -142,14 +148,32 @@ class TaskLoader implements IteratorAggregate, WpHooksInterface
             }
 
             add_action($tag, static function (UpgradeModel $model) use ($task_runner): void {
-                TaskProgress::start($model);
-                try {
-                    $task_runner->dispatch($model);
-                } finally {
-                    TaskProgress::clear($model);
-                }
+                self::dispatchTask($task_runner, $model);
             });
         }
+    }
+
+    /**
+     * Run a scheduled task, found by its option key.
+     * @param string $key The task's option key (see `TaskSchedule::getArgs()`).
+     * @param int|string $user_id The ID of the user who scheduled it.
+     */
+    protected function runScheduledTask(string $key, int|string $user_id = 0): void
+    {
+        if ($this->fields === []) {
+            $this->registerFields();
+        }
+
+        $model = array_find(
+            $this->fields,
+            static fn(UpgradeModel $model): bool => Option::getOptionKey($model) === $key
+        );
+        if (!$model instanceof UpgradeModel || !empty(Option::getOptions()[$key])) {
+            return;
+        }
+
+        $model->setUserId(absint($user_id));
+        self::dispatchTask($model->getTaskRunner(), $model);
     }
 
     /**
@@ -176,5 +200,20 @@ class TaskLoader implements IteratorAggregate, WpHooksInterface
             ],
             $this->tasks
         );
+    }
+
+    /**
+     * Dispatch a task, tracked as running in `TaskProgress` (cleared even when the task throws).
+     * @param TaskRunnerInterface $task_runner
+     * @param UpgradeModel $model
+     */
+    private static function dispatchTask(TaskRunnerInterface $task_runner, UpgradeModel $model): void
+    {
+        TaskProgress::start($model);
+        try {
+            $task_runner->dispatch($model);
+        } finally {
+            TaskProgress::clear($model);
+        }
     }
 }
