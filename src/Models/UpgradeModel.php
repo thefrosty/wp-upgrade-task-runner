@@ -10,6 +10,12 @@ use DateTimeInterface;
 use TheFrosty\WpUpgradeTaskRunner\Api\TaskRunnerInterface;
 use TheFrosty\WpUpgradeTaskRunner\Exceptions\Exception;
 use TheFrosty\WpUtilities\Models\BaseModel;
+use function array_diff;
+use function array_filter;
+use function array_keys;
+use function count;
+use function get_option;
+use function implode;
 use function sprintf;
 
 /**
@@ -20,12 +26,12 @@ use function sprintf;
 class UpgradeModel extends BaseModel implements Countable, UpgradeModelInterface
 {
 
-    public const FIELD_DATE = 'date';
-    public const FIELD_TITLE = 'title';
-    public const FIELD_USER_ID = 'user_id';
-    public const FIELD_DESCRIPTION = 'description';
-    public const FIELD_TASK_RUNNER = 'task_runner';
-    private const REQUIRED_FIELDS = [
+    public const string FIELD_DATE = 'date';
+    public const string FIELD_TITLE = 'title';
+    public const string FIELD_USER_ID = 'user_id';
+    public const string FIELD_DESCRIPTION = 'description';
+    public const string FIELD_TASK_RUNNER = 'task_runner';
+    private const array REQUIRED_FIELDS = [
         self::FIELD_DATE,
         self::FIELD_TITLE,
         self::FIELD_DESCRIPTION,
@@ -33,10 +39,10 @@ class UpgradeModel extends BaseModel implements Countable, UpgradeModelInterface
     ];
 
     /**
-     * Model count.
-     * @var array $model
+     * Model fields.
+     * @var array[] $model
      */
-    private array $model;
+    private array $model = [];
 
     /**
      * DateTime object of the creation date.
@@ -57,7 +63,7 @@ class UpgradeModel extends BaseModel implements Countable, UpgradeModelInterface
      *
      * @var int $user_id
      */
-    private int $user_id;
+    private int $user_id = 0;
 
     /**
      * The description of the migration/upgrade.
@@ -83,7 +89,7 @@ class UpgradeModel extends BaseModel implements Countable, UpgradeModelInterface
     {
         if (!$this->hasRequiredFields($fields)) {
             throw new Exception(
-                sprintf('Required fields are missing: `%s`', \join(', ', $this->getRequiredFields()))
+                sprintf('Required fields are missing: `%s`', implode(', ', self::REQUIRED_FIELDS))
             );
         }
 
@@ -97,22 +103,22 @@ class UpgradeModel extends BaseModel implements Countable, UpgradeModelInterface
      */
     public function count(): int
     {
-        return \count($this->model);
+        return count($this->model);
     }
 
     /**
      * Set the date/time field.
      *
-     * @return array
+     * @return string[]
      */
     public function getDateTimeFields(): array
     {
-        return ['date'];
+        return [self::FIELD_DATE];
     }
 
     public function getDateFormat(?string $format = DateTimeInterface::ATOM): string
     {
-        return $this->date->format($format ?? \get_option('date_format'));
+        return $this->date->format($format ?? (string)get_option('date_format'));
     }
 
     public function getDate(): DateTime
@@ -166,48 +172,15 @@ class UpgradeModel extends BaseModel implements Countable, UpgradeModelInterface
     }
 
     /**
-     * Check if the incoming fields match the required fields count.
+     * Check if the incoming fields contain every required field (with a non-null value).
      *
      * @param array $fields Incoming fields.
      * @return bool
      */
     protected function hasRequiredFields(array $fields): bool
     {
-        return $this->getFieldsArrayCount($fields) >= \count($this->getRequiredFields());
-    }
+        $provided = array_keys(array_filter($fields, static fn(mixed $value): bool => $value !== null));
 
-    /**
-     * Return the count of the fields from the registered upgrade.
-     *
-     * @param array $fields Incoming fields.
-     * @return int
-     */
-    private function getFieldsArrayCount(array $fields): int
-    {
-        return \count(\array_intersect_key($fields, \array_flip($this->getRequiredFields())));
-    }
-
-    /**
-     * Get all required fields.
-     *
-     * @return array Array of constant values.
-     * phpcs:disable Generic.Metrics.NestingLevel.TooHigh
-     */
-    private function getRequiredFields(): array
-    {
-        static $fields;
-
-        if (empty($fields)) {
-            $constants = (new \ReflectionClass($this))->getConstants();
-            foreach ($constants as $value) {
-                if (!\in_array($value, self::REQUIRED_FIELDS, true)) {
-                    continue;
-                }
-
-                $fields[] = $value;
-            }
-        }
-
-        return $fields;
+        return array_diff(self::REQUIRED_FIELDS, $provided) === [];
     }
 }

@@ -1,11 +1,17 @@
-<?php declare(strict_types=1);
+<?php
+
+declare(strict_types=1);
 
 namespace TheFrosty\WpUpgradeTaskRunner\Upgrade;
 
+use LogicException;
 use Symfony\Component\HttpFoundation\Request;
+use TheFrosty\WpUpgradeTaskRunner\Models\UpgradeModel;
 use TheFrosty\WpUpgradeTaskRunner\Upgrade;
 use TheFrosty\WpUtilities\Plugin\HooksTrait;
 use TheFrosty\WpUtilities\Plugin\WpHooksInterface;
+use function apply_filters;
+use function current_user_can;
 
 /**
  * Class AbstractUpgrade
@@ -17,29 +23,29 @@ abstract class AbstractUpgrade implements WpHooksInterface
 
     use HooksTrait;
 
-    public const NONCE_ACTION = null;
-    public const NONCE_NAME = null;
+    public const ?string NONCE_ACTION = null;
+    public const ?string NONCE_NAME = null;
 
     /**
      * Array of UpgradeModel objects.
-     * @var \TheFrosty\WpUpgradeTaskRunner\Models\UpgradeModel[] $models
+     * @var UpgradeModel[] $models
      */
-    protected $models;
+    protected array $models = [];
 
     /**
      * Request object.
-     * @var Request $request
+     * @var Request|null $request
      */
-    protected $request;
+    protected ?Request $request = null;
 
     /**
      * AbstractUpgrade constructor.
-     * @throws \Exception Throws exception when constants are empty
+     * @throws LogicException When the nonce constants aren't defined.
      */
     public function __construct()
     {
-        if (static::NONCE_ACTION === null || static::NONCE_NAME === null) { // phpcs:disable
-            throw new \Exception('Undefined constants.');
+        if (static::NONCE_ACTION === null || static::NONCE_NAME === null) {
+            throw new LogicException('Undefined constants.');
         }
     }
 
@@ -54,13 +60,23 @@ abstract class AbstractUpgrade implements WpHooksInterface
 
     /**
      * Update the DB.
-     * @param UpgradeModel[]|UpgradeModel $models
+     * @param UpgradeModel[] $models
      * @param Request $request
      */
-    abstract protected function maybeRunUpgrade($models, Request $request): void;
+    abstract protected function maybeRunUpgrade(array $models, Request $request): void;
 
     /**
      * Render the update nag HTML.
      */
     abstract protected function renderUpdateNag(): void;
+
+    /**
+     * Should the update nag render? The current user must be able to run tasks, on the task runner page.
+     * @return bool
+     */
+    protected function canRenderUpdateNag(): bool
+    {
+        return current_user_can(apply_filters(Upgrade::TAG_UPGRADE_TASKS_CAP, 'promote_users')) &&
+            $this->request?->query->getString('page') === Upgrade::MENU_SLUG;
+    }
 }

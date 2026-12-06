@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace TheFrosty\WpUpgradeTaskRunner\Tasks;
 
+use ArrayIterator;
+use IteratorAggregate;
 use TheFrosty\WpUpgradeTaskRunner\Api\TaskRunnerInterface;
 use TheFrosty\WpUpgradeTaskRunner\Models\UpgradeModel;
 use TheFrosty\WpUpgradeTaskRunner\Models\UpgradeModelFactory;
@@ -12,20 +14,29 @@ use TheFrosty\WpUpgradeTaskRunner\Upgrade;
 use TheFrosty\WpUpgradeTaskRunner\UpgradesListTable;
 use TheFrosty\WpUtilities\Plugin\HooksTrait;
 use TheFrosty\WpUtilities\Plugin\WpHooksInterface;
+use function add_action;
+use function apply_filters;
+use function array_column;
+use function array_filter;
+use function array_map;
+use function array_values;
+use function esc_attr;
+use function in_array;
 
 /**
  * Class TaskLoader
  * @package TheFrosty\WpUpgradeTaskRunner\Tasks
+ * @implements IteratorAggregate<int, TaskRunnerInterface>
  */
-class TaskLoader implements \IteratorAggregate, WpHooksInterface
+class TaskLoader implements IteratorAggregate, WpHooksInterface
 {
 
     use HooksTrait;
 
-    public const REGISTER_TASKS_TAG = 'wp_upgrade_task_runner/register_tasks';
+    public const string REGISTER_TASKS_TAG = 'wp_upgrade_task_runner/register_tasks';
 
     /**
-     * Upgrade screen ID.
+     * Upgrade screen ID (hook suffix of the settings page).
      * @var string $screen_id
      */
     private string $screen_id = '';
@@ -50,7 +61,6 @@ class TaskLoader implements \IteratorAggregate, WpHooksInterface
         $this->addAction('plugins_loaded', [$this, 'registerTasks'], 12);
         $this->addAction('plugins_loaded', [$this, 'registerTasksListeners'], 14);
         $this->addAction('_admin_menu', [$this, 'registerFields']);
-        $this->addAction('current_screen', [$this, 'currentScreenCheck']);
         $this->addAction(Upgrade::UPGRADES_LIST_TABLE_ACTION, [$this, 'registerUpgradeTasksList']);
     }
 
@@ -73,27 +83,48 @@ class TaskLoader implements \IteratorAggregate, WpHooksInterface
     }
 
     /**
-     * Provides an iterator over the $tasks property.
-     * @return \ArrayIterator
+     * Get the registered screen ID.
+     * @return string
      */
-    public function getIterator(): \ArrayIterator
+    public function getScreenId(): string
     {
-        return new \ArrayIterator($this->tasks);
+        return $this->screen_id;
     }
 
     /**
-     * Register all task objects on wp_loaded.
+     * Provides an iterator over the $tasks property.
+     * @return ArrayIterator<int, TaskRunnerInterface>
+     */
+    public function getIterator(): ArrayIterator
+    {
+        return new ArrayIterator($this->tasks);
+    }
+
+    /**
+     * Register our fields array of objects. This is called early (on `_admin_menu`) so we can calculate the number
+     * of upgrades that need to be run to show a count in the menu. Public so AJAX & CLI requests (which don't
+     * fire `_admin_menu`) can build the fields on demand.
+     * @since 3.0.0 Public (was protected and invoked via reflection).
+     */
+    public function registerFields(): void
+    {
+        $this->fields = array_values(
+            array_filter(
+                array_map(UpgradeModelFactory::createModel(...), $this->getTaskRunnerArray()),
+                static fn(?UpgradeModel $model): bool => $model instanceof UpgradeModel
+            )
+        );
+    }
+
+    /**
+     * Register all task objects on `plugins_loaded`.
      */
     protected function registerTasks(): void
     {
-        $tasks = (array)\apply_filters(self::REGISTER_TASKS_TAG, []);
-        \array_walk($tasks, function ($task): void {
-            if (!($task instanceof TaskRunnerInterface)) {
-                return;
-            }
-
-            $this->tasks[] = $task;
-        });
+        $tasks = (array)apply_filters(self::REGISTER_TASKS_TAG, []);
+        $this->tasks = array_values(
+            array_filter($tasks, static fn(mixed $task): bool => $task instanceof TaskRunnerInterface)
+        );
     }
 
     /**
@@ -102,44 +133,14 @@ class TaskLoader implements \IteratorAggregate, WpHooksInterface
      */
     protected function registerTasksListeners(): void
     {
-        $options = Option::getOptions();
-        $tasks = \array_column($options, Option::SETTING_TASK_RUNNER);
-        foreach ($this->getTaskRunnerObjects() as $task_runner) {
-            $tag = \get_class($task_runner);
-            if (\array_key_exists(\esc_attr($tag), $tasks)) {
+        $completed = array_column(Option::getOptions(), Option::SETTING_TASK_RUNNER);
+        foreach ($this as $task_runner) {
+            $tag = $task_runner::class;
+            if (in_array(esc_attr($tag), $completed, true)) {
                 continue;
             }
 
-            \add_action($tag, [$task_runner, 'dispatch']);
-        }
-    }
-
-    /**
-     * Register our fields array of objects. This is called early so we can calculate the number of
-     * upgrades that need to be run to show a count in the menu.
-     */
-    protected function registerFields(): void
-    {
-        $fields = $this->getTaskRunnerArray();
-        \array_walk($fields, static function (array $args, string $key) use (&$fields): void  {
-            $fields[$key] = UpgradeModelFactory::createModel($args);
-        });
-
-        $this->setFields($fields);
-    }
-
-    /**
-     * Un-instantiate the TaskRunner objects if we aren't on our settings page.
-     * @param \WP_Screen $screen
-     */
-    protected function currentScreenCheck(\WP_Screen $screen): void
-    {
-        if ($screen->id === $this->screen_id) {
-            return;
-        }
-
-        foreach ($this->getTaskRunnerObjects() as $task_runner) {
-            unset($task_runner);
+            add_action($tag, [$task_runner, 'dispatch']);
         }
     }
 
@@ -153,53 +154,19 @@ class TaskLoader implements \IteratorAggregate, WpHooksInterface
     }
 
     /**
-     * Set the fields array.
-     * @param array $fields
-     */
-    private function setFields(array $fields): void
-    {
-        $this->fields = $fields;
-    }
-
-    /**
-     * Gets the array of registered TaskRunnerInterface objects.
-     * @return TaskRunnerInterface[]
-     */
-    private function getTaskRunnerObjects(): array
-    {
-        if ($this->getIterator()->count() === 0) {
-            return [];
-        }
-
-        $tasks = [];
-        foreach ($this as $task) {
-            if (!($task instanceof TaskRunnerInterface)) {
-                continue;
-            }
-
-            $tasks[] = $task;
-        }
-
-        return $tasks;
-    }
-
-    /**
-     * Helper to get the tasks as an array to avoid settings new tasks manually
-     * in the fields file.
-     * @return TaskRunnerInterface[]
+     * Helper to get the tasks as an array of UpgradeModel fields, to avoid setting new tasks manually.
+     * @return array<int, array<string, mixed>>
      */
     private function getTaskRunnerArray(): array
     {
-        $fields = $this->getTaskRunnerObjects();
-        \array_walk($fields, static function (TaskRunnerInterface $runner, string $key) use (&$fields): void  {
-            $fields[$key] = [
+        return array_map(
+            static fn(TaskRunnerInterface $runner): array => [
                 UpgradeModel::FIELD_DATE => $runner::DATE,
                 UpgradeModel::FIELD_TITLE => $runner::TITLE,
                 UpgradeModel::FIELD_DESCRIPTION => $runner::DESCRIPTION,
                 UpgradeModel::FIELD_TASK_RUNNER => $runner,
-            ];
-        });
-
-        return $fields;
+            ],
+            $this->tasks
+        );
     }
 }

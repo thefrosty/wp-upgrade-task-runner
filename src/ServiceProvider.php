@@ -1,39 +1,47 @@
-<?php declare(strict_types=1);
+<?php
+
+declare(strict_types=1);
 
 namespace TheFrosty\WpUpgradeTaskRunner;
 
-use Pimple\Container as PimpleContainer;
-use Pimple\ServiceProviderInterface;
-use Symfony\Component\HttpFoundation\Request;
+use Psr\Container\ContainerInterface;
 use TheFrosty\WpUpgradeTaskRunner\Tasks\TaskLoader;
+use TheFrosty\WpUtilities\Plugin\DefaultServiceProvider;
 
 /**
  * Class ServiceProvider
+ * Registers the default request & view entries (from `DefaultServiceProvider`) plus the plugin's own services.
  * @package TheFrosty\WpUpgradeTaskRunner
  */
-class ServiceProvider implements ServiceProviderInterface
+class ServiceProvider extends DefaultServiceProvider
 {
 
-    public const HTTP_FOUNDATION_REQUEST = 'http.request';
-    public const TASK_LOADER = 'upgrade.task_loader';
-    public const UPGRADE_PROVIDER = 'upgrade.provider';
+    /**
+     * @deprecated 3.0.0 Use `DefaultServiceProvider::REQUEST` (or `Request::class`).
+     */
+    public const string HTTP_FOUNDATION_REQUEST = self::REQUEST;
+    public const string TASK_LOADER = 'upgrade.task_loader';
+    public const string UPGRADE_PROVIDER = 'upgrade.provider';
 
     /**
-     * Register services.
-     * @param PimpleContainer $container Container instance.
+     * Get the container entries to register.
+     * @return array<string, mixed>
      */
-    public function register(PimpleContainer $container): void
+    public function getDefinitions(): array
     {
-        $container[self::HTTP_FOUNDATION_REQUEST] = static function (): Request {
-            return Request::createFromGlobals();
-        };
+        return [
+            ...parent::getDefinitions(),
+            self::TASK_LOADER => static fn(): TaskLoader => new TaskLoader(),
+            self::UPGRADE_PROVIDER => static fn(ContainerInterface $container): Upgrade => new Upgrade($container),
+        ];
+    }
 
-        $container[self::TASK_LOADER] = static function (): TaskLoader {
-            return new TaskLoader();
-        };
-
-        $container[self::UPGRADE_PROVIDER] = static function (PimpleContainer $container): Upgrade {
-            return new Upgrade($container);
-        };
+    /**
+     * Directories the shared View loads templates from.
+     * @return string[]
+     */
+    protected function getViewPaths(): array
+    {
+        return [\dirname(__DIR__) . '/views/'];
     }
 }

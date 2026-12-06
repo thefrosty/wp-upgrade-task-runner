@@ -1,39 +1,44 @@
-<?php declare(strict_types=1);
+<?php
+
+declare(strict_types=1);
 
 namespace TheFrosty\WpUpgradeTaskRunner;
 
 use TheFrosty\WpUpgradeTaskRunner\Models\UpgradeModel;
+use function get_option;
+use function sanitize_title_with_dashes;
+use function str_replace;
+use function update_option;
 
 /**
  * Class Option
- *
  * @package TheFrosty\WpUpgradeTaskRunner
  */
 class Option
 {
 
-    public const SETTING_DATE = 'date';
-    public const SETTING_TASK_RUNNER = 'task_runner';
-    public const SETTING_USER = 'user';
-    private const OPTION_VERSION = Upgrade::OPTION_NAME . '_version';
+    public const string SETTING_DATE = 'date';
+    public const string SETTING_TASK_RUNNER = 'task_runner';
+    public const string SETTING_USER = 'user';
+    private const string OPTION_VERSION = Upgrade::OPTION_NAME . '_version';
 
     /**
      * Get the options.
-     * @return array
+     * @return array<string, array{date: string, task_runner: string, user: int}|string>
      */
     public static function getOptions(): array
     {
-        return \get_option(Upgrade::OPTION_NAME, []);
+        return (array)get_option(Upgrade::OPTION_NAME, []);
     }
 
     /**
-     * Option the options.
+     * Update the options.
      * @param array $options
      * @return bool
      */
     public static function updateOption(array $options): bool
     {
-        return \update_option(Upgrade::OPTION_NAME, $options, true);
+        return update_option(Upgrade::OPTION_NAME, $options, true);
     }
 
     /**
@@ -43,12 +48,7 @@ class Option
      */
     public static function getOptionKey(UpgradeModel $model): string
     {
-        return \sprintf(
-            '%s',
-            \sanitize_title_with_dashes(
-                \str_replace('\\', '-', \get_class($model->getTaskRunner()))
-            )
-        );
+        return sanitize_title_with_dashes(str_replace('\\', '-', $model->getTaskRunner()::class));
     }
 
     /**
@@ -57,7 +57,7 @@ class Option
      */
     public static function getVersion(): string
     {
-        return \strval(\get_option(self::OPTION_VERSION, ''));
+        return (string)get_option(self::OPTION_VERSION, '');
     }
 
     /**
@@ -67,6 +67,6 @@ class Option
      */
     public static function setVersion(string $version): bool
     {
-        return \update_option(self::OPTION_VERSION, $version, false);
+        return update_option(self::OPTION_VERSION, $version, false);
     }
 }
