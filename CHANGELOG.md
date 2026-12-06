@@ -49,6 +49,11 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
   CI runs PHPCS on PHP 8.4 & 8.5 and PHPUnit on 8.4.
 
 ### Fixed
+- The "Upgrade Task DB needs to be updated" notice showed on every install (fresh ones included) and clicking it
+  did nothing: it showed whenever no DB version was saved, but the upgrade only ran when one *was* saved. It now
+  only shows while the option holds v1 entries; otherwise the DB version is recorded quietly. The upgrade keeps
+  v2 entries, and archives v1 entries for unregistered tasks (instead of dropping them).
+- The weekly & task-count cleanups no longer archive v1 entries before `DbUpgrade` converts them.
 - The admin page never showed a task as scheduled after a reload (the scheduled check didn't match the event's
   args).
 - AJAX "Run" requests never verified their nonce (the check was inverted and read the wrong request key).

@@ -8,12 +8,15 @@ use Symfony\Component\HttpFoundation\Request;
 use TheFrosty\WpUpgradeTaskRunner\Models\UpgradeModel;
 use TheFrosty\WpUpgradeTaskRunner\Option;
 use function array_find;
+use function array_replace;
 use function esc_attr;
 use function esc_html__;
 use function esc_url;
+use function is_array;
 use function printf;
 use function remove_query_arg;
 use function sanitize_title;
+use function update_option;
 use function wp_doing_ajax;
 use function wp_nonce_url;
 use function wp_safe_redirect;
@@ -22,6 +25,12 @@ use const TheFrosty\WpUpgradeTaskRunner\VERSION;
 
 /**
  * Class DbUpgrade
+ * Converts the v1 option format (`sanitize_title($title) => 'date string'`) to v2
+ * (`{task class slug} => [date, task_runner, user]`). Without it, tasks completed under v1 aren't found by their v2
+ * key, so they'd show as pending and could run again.
+ *
+ * The notice only shows while the option still holds v1 entries. Any other install (a fresh one, or one already on
+ * the v2 format) just has its DB version recorded.
  * @package TheFrosty\WpUpgradeTaskRunner\Upgrade
  */
 class DbUpgrade extends AbstractUpgrade
@@ -31,13 +40,13 @@ class DbUpgrade extends AbstractUpgrade
     public const string NONCE_NAME = '_wputr_nonce';
 
     /**
-     * DB Version
-     * @var string $db_version
+     * Does the option still hold v1 entries?
+     * @var bool $needs_upgrade
      */
-    private string $db_version = '';
+    private bool $needs_upgrade = false;
 
     /**
-     * Update the DB.
+     * Upgrade the DB when the notice's link was followed; record the DB version when there's nothing to upgrade.
      * @param UpgradeModel[] $models
      * @param Request $request
      */
@@ -45,17 +54,27 @@ class DbUpgrade extends AbstractUpgrade
     {
         $this->models = $models;
         $this->request = $request;
-        $this->db_version = Option::getVersion();
+        $this->needs_upgrade = Option::hasV1Entries();
+
+        if (!$this->needs_upgrade) {
+            if (Option::getVersion() === '') {
+                Option::setVersion(VERSION);
+            }
+
+            return;
+        }
+
         if (
             wp_doing_ajax() ||
             !$request->query->has(self::NONCE_NAME) ||
-            !wp_verify_nonce($request->query->getString(self::NONCE_NAME), self::NONCE_ACTION) ||
-            empty($this->db_version)
+            !wp_verify_nonce($request->query->getString(self::NONCE_NAME), self::NONCE_ACTION)
         ) {
             return;
         }
 
         $this->upgradeVOneToVTwo();
+        wp_safe_redirect(remove_query_arg(self::NONCE_NAME));
+        exit;
     }
 
     /**
@@ -63,7 +82,7 @@ class DbUpgrade extends AbstractUpgrade
      */
     protected function renderUpdateNag(): void
     {
-        if (!$this->canRenderUpdateNag() || !empty($this->db_version)) {
+        if (!$this->needs_upgrade || !$this->canRenderUpdateNag()) {
             return;
         }
         printf(
@@ -74,28 +93,41 @@ class DbUpgrade extends AbstractUpgrade
     }
 
     /**
-     * Update the settings from version 1.x to v2.x.
+     * Convert the v1 entries to v2 and record the DB version.
+     * v2 entries are kept as they are. A v1 entry for a task that's no longer registered can't be converted (its
+     * class is unknown), so it's archived to `Option::OPTION_LEGACY` rather than dropped.
      */
     private function upgradeVOneToVTwo(): void
     {
-        $new_options = [];
-        foreach (Option::getOptions() as $option_key => $time) {
+        $options = [];
+        $archived = [];
+        foreach (Option::getOptions() as $option_key => $value) {
+            if (is_array($value)) {
+                $options[$option_key] = $value;
+                continue;
+            }
+
             $model = array_find(
                 $this->models,
                 static fn(UpgradeModel $model): bool => sanitize_title($model->getTitle()) === $option_key
             );
             if (!$model instanceof UpgradeModel) {
+                $archived[$option_key] = $value;
                 continue;
             }
-            $new_options[Option::getOptionKey($model)] = [
-                Option::SETTING_DATE => $time,
+
+            $options[Option::getOptionKey($model)] = [
+                Option::SETTING_DATE => (string)$value,
                 Option::SETTING_TASK_RUNNER => esc_attr($model->getTaskRunner()::class),
                 Option::SETTING_USER => 0,
             ];
         }
-        Option::updateOption($new_options);
+
+        Option::updateOption($options);
+        if ($archived !== []) {
+            update_option(Option::OPTION_LEGACY, array_replace(Option::getLegacyOptions(), $archived), false);
+        }
         Option::setVersion(VERSION);
-        wp_safe_redirect(remove_query_arg(self::NONCE_NAME));
-        exit;
+        $this->needs_upgrade = false;
     }
 }
