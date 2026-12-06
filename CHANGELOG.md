@@ -18,6 +18,12 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 - `AbstractUpgrade::maybeRunUpgrade()` now type-hints `array $models`; its nonce constants are typed `?string`.
 - `TaskLoader::currentScreenCheck()` (and its `current_screen` hook) was removed; it never did anything.
 - `symfony/http-foundation` `^8.1.11`.
+- CLI: running tasks is now `wp upgrade-task-runner run` (was `wp upgrade-task-runner`), with the same `--task`
+  & `--user` options, so the command can also have a `list` subcommand.
+
+### Added
+- CLI: `wp upgrade-task-runner list` lists the registered tasks with their status (`--status`, `--fields`,
+  `--format`) [#85](https://github.com/thefrosty/wp-upgrade-task-runner/issues/85).
 
 ### Changed
 - Code updated to PHP 8.4: typed class constants, constructor property promotion, `readonly` properties,
