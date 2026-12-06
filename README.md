@@ -61,8 +61,21 @@ the `ExampleMigrationTask`).
 
 ### CLI
 
-Run all registered tasks (not already run) via wp-cli: `$ wp upgrade-task-runner`.
+#### Run tasks
 
-#### CLI OPTIONS
-     [--task=<class>] : The fully qualified registered task to run.
-     [--user=<id>] : The user ID to associate with running said task(s).
+Run all registered tasks (not already run): `$ wp upgrade-task-runner run`.
+
+     [--task=<class>] : Only run this registered task (its fully qualified class name).
+     [--user=<id>] : The user ID to associate with running said task(s). Default: 0.
+
+#### List tasks
+
+List the registered tasks and their status (`pending`, `scheduled` or `completed`): `$ wp upgrade-task-runner list`.
+
+     [--status=<status>] : Only list tasks with this status.
+     [--fields=<fields>] : Comma-separated fields: title, date, task, status, completed, user.
+     [--format=<format>] : table (default), csv, json, yaml or count.
+
+```
+$ wp upgrade-task-runner list --status=pending --fields=task --format=csv
+```
