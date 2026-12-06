@@ -6,6 +6,36 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 
 ## Unreleased
 
+## [3.0.0] - Unreleased
+### Breaking
+- PHP minimum version is now `8.4` (WordPress `6.9`+).
+- Requires `thefrosty/wp-utilities` `^4.3.1`; Pimple is replaced with a PSR-11 container (`php-di/php-di`).
+  - `ServiceProvider` now extends `TheFrosty\WpUtilities\Plugin\DefaultServiceProvider` and is registered with
+    `$plugin->addServiceProvider()`.
+  - `Upgrade`, `UpgradesListTable` and `Cli\DispatchTasks` take a `Psr\Container\ContainerInterface`
+    (was `Pimple\Container`); use `$container->get()` instead of `$container[]`.
+  - `ServiceProvider::HTTP_FOUNDATION_REQUEST` is deprecated, use `DefaultServiceProvider::REQUEST`.
+- `AbstractUpgrade::maybeRunUpgrade()` now type-hints `array $models`; its nonce constants are typed `?string`.
+- `TaskLoader::currentScreenCheck()` (and its `current_screen` hook) was removed; it never did anything.
+- `symfony/http-foundation` `^8.1.11`.
+
+### Changed
+- Code updated to PHP 8.4: typed class constants, constructor property promotion, `readonly` properties,
+  `match`, `array_find()`, first-class callables, `new` without parentheses, `DateTimeImmutable`.
+- `TaskLoader::registerFields()` is now public, replacing the reflection calls in AJAX & CLI.
+- Required `UpgradeModel` fields must be non-null; invalid tasks are skipped instead of registering `null` fields.
+- Dev dependencies: PHPUnit `^11.5`, `yoast/phpunit-polyfills` `^4.0`, `wpcs` `^3.1`, and Rector `^2.8`
+  (`composer refactor`). CI runs PHPCS on PHP 8.4 & 8.5 and PHPUnit on 8.4.
+
+### Fixed
+- AJAX "Run" requests never verified their nonce (the check was inverted and read the wrong request key).
+- `wp_register_style()` was passed `VERSION` as its dependencies array.
+- Completed tasks were still hooked to their cron event (`array_key_exists()` on a list of class names).
+- The "Run" button for a task could pick the wrong task when no title matched (`array_search()` returning `false`).
+- `TaskCountCheck` could wipe all saved tasks when no tasks are registered.
+- `DbUpgrade` errored on saved options that don't match a registered task.
+- Escape the "executed" column title attribute.
+
 ## [2.6.0] - 2022-02-28
 - Fix: Add `--user` flag as option for CLI request, defaulting to `0` to avoid error on completed model.
 - Update: Dependencies updated to latest version.
