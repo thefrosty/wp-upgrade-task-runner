@@ -4,11 +4,10 @@ declare(strict_types=1);
 
 namespace TheFrosty\WpUpgradeTaskRunner\Cli;
 
-use Psr\Container\ContainerInterface;
 use TheFrosty\WpUpgradeTaskRunner\Option;
 use TheFrosty\WpUpgradeTaskRunner\ServiceProvider;
 use TheFrosty\WpUpgradeTaskRunner\Tasks\TaskLoader;
-use TheFrosty\WpUtilities\Plugin\WpHooksInterface;
+use TheFrosty\WpUtilities\Plugin\AbstractContainerProvider;
 use WP_CLI;
 use function absint;
 use function count;
@@ -26,21 +25,12 @@ use function WP_CLI\Utils\make_progress_bar;
  *
  * @package TheFrosty\WpUpgradeTaskRunner\Cli
  */
-class DispatchTasks implements WpHooksInterface
+class DispatchTasks extends AbstractContainerProvider
 {
 
     public const string COMMAND = 'upgrade-task-runner';
     private const string FLAG_TASK = 'task';
     private const string FLAG_USER = 'user';
-
-    /**
-     * DispatchTasks constructor.
-     *
-     * @param ContainerInterface $container
-     */
-    public function __construct(private readonly ContainerInterface $container)
-    {
-    }
 
     /**
      * Add class hooks.
@@ -76,7 +66,7 @@ class DispatchTasks implements WpHooksInterface
         $task = is_string($task) && $task !== '' ? $task : null;
         $options = Option::getOptions();
         $run = [];
-        $task_loader = $this->container->get(ServiceProvider::TASK_LOADER);
+        $task_loader = $this->getContainer()?->get(ServiceProvider::TASK_LOADER);
         if (!$task_loader instanceof TaskLoader) {
             WP_CLI::error('Error, undefined TaskLoader.');
         }
