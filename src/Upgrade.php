@@ -8,6 +8,7 @@ use Psr\Container\ContainerInterface;
 use Symfony\Component\HttpFoundation\ParameterBag;
 use TheFrosty\WpUpgradeTaskRunner\Models\UpgradeModel;
 use TheFrosty\WpUpgradeTaskRunner\Tasks\TaskLoader;
+use TheFrosty\WpUpgradeTaskRunner\Tasks\TaskSchedule;
 use TheFrosty\WpUtilities\Plugin\AbstractContainerProvider;
 use TheFrosty\WpUtilities\Plugin\HttpFoundationRequestInterface;
 use TheFrosty\WpUtilities\Plugin\HttpFoundationRequestTrait;
@@ -31,7 +32,6 @@ use function sanitize_title_with_dashes;
 use function sprintf;
 use function wp_enqueue_script;
 use function wp_enqueue_style;
-use function wp_get_scheduled_event;
 use function wp_localize_script;
 use function wp_register_script;
 use function wp_register_style;
@@ -228,7 +228,7 @@ class Upgrade extends AbstractContainerProvider implements HttpFoundationRequest
         $model = $this->triggerTaskRunnerScheduleEvent($request);
         if ($model instanceof UpgradeModel) {
             wp_send_json_success([
-                'event' => wp_get_scheduled_event($model->getTaskRunner()::class, [$model]),
+                'event' => TaskSchedule::getEvent($model),
                 'key' => Option::getOptionKey($model),
                 'state' => Heartbeat::getState($model),
             ]);

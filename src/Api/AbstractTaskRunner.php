@@ -11,17 +11,12 @@ use DateTimeZone;
 use TheFrosty\WpUpgradeTaskRunner\Models\UpgradeModel;
 use TheFrosty\WpUpgradeTaskRunner\Option;
 use TheFrosty\WpUpgradeTaskRunner\Tasks\TaskProgress;
+use TheFrosty\WpUpgradeTaskRunner\Tasks\TaskSchedule;
 use WP_CLI\NoOp;
 use function defined;
 use function esc_attr;
 use function function_exists;
-use function is_int;
-use function time;
-use function wp_clear_scheduled_hook;
 use function WP_CLI\Utils\make_progress_bar;
-use function wp_next_scheduled;
-use function wp_schedule_single_event;
-use function wp_unschedule_event;
 use const WP_CLI;
 
 /**
@@ -68,35 +63,29 @@ abstract class AbstractTaskRunner implements TaskRunnerInterface
     }
 
     /**
-     * Schedule a one off cron event.
-     * Make sure it's not already scheduled.
+     * Schedule a one off cron event for the task, unless it's already scheduled.
+     * Since 3.0.2 the event runs on `TaskSchedule::HOOK` with scalar args (see `TaskSchedule`).
      *
-     * @param string $class The fully-qualified class-name to register as a cron hook.
-     * @param UpgradeModel $model Arguments to pass to the hook's callback function.
-     * @uses wp_schedule_single_event()
+     * @param string $class Unused since 3.0.2 (was the cron hook); kept for the interface.
+     * @param UpgradeModel $model The task's model.
+     * phpcs:disable SlevomatCodingStandard.Functions.UnusedParameter.UnusedParameter
      */
     public function scheduleEvent(string $class, UpgradeModel $model): void
     {
-        if (wp_next_scheduled($class, [$model]) === false) {
-            wp_schedule_single_event(time(), $class, [$model]);
-        }
+        TaskSchedule::schedule($model);
     }
 
     /**
-     * Clear the one off scheduled cron event, in-case it isn't cleared automatically.
+     * Clear the task's scheduled cron event, in-case it isn't cleared automatically.
      *
-     * @param string $class The fully-qualified class-name to register as a cron hook.
-     * @param UpgradeModel $model Arguments to pass to the hook's callback function.
-     * @uses wp_clear_scheduled_hook()
-     * @uses wp_next_scheduled()
-     * @uses wp_unschedule_event()
+     * @param string $class Unused since 3.0.2 (was the cron hook); kept for the interface.
+     * @param UpgradeModel $model The task's model.
      */
     public function clearScheduledEvent(string $class, UpgradeModel $model): void
     {
-        wp_clear_scheduled_hook($class, [$model]);
-        $timestamp = wp_next_scheduled($class, [$model]);
-        wp_unschedule_event(is_int($timestamp) ? $timestamp : time(), $class, [$model]);
+        TaskSchedule::clear($model);
     }
+    // phpcs:enable
 
     /**
      * Report a step of a running task. Shown live on the admin page (via the Heartbeat API) when the task was
