@@ -19,3 +19,17 @@
         transform: rotate(360deg);
     }
 }
+.upgrade-task-dialog {
+    max-width: min(800px, 90vw);
+    padding: 0 1.5em 1.5em;
+    border: 0;
+    box-shadow: 0 3px 30px rgba(0, 0, 0, 0.2);
+}
+
+.upgrade-task-dialog::backdrop {
+    background: rgba(0, 0, 0, 0.7);
+}
+
+.upgrade-task-dialog form {
+    text-align: right;
+}

@@ -16,7 +16,6 @@ use TheFrosty\WpUtilities\Plugin\DefaultServiceProvider;
 use WP_List_Table;
 use WP_User;
 use function __;
-use function add_action;
 use function add_query_arg;
 use function apply_filters;
 use function array_filter;
@@ -44,6 +43,7 @@ use function usort;
 use function wp_create_nonce;
 use function wp_kses_post;
 use function wp_nonce_url;
+use function wp_strip_all_tags;
 use function wp_timezone;
 use function wp_unslash;
 use function wpautop;
@@ -391,43 +391,39 @@ data-action="%2$s" data-item="%3$s" data-nonce="%4$s">%5$s</a>',
 
     /**
      * Build the description of the upgrade/migration.
-     * If the description is longer than the `self::DESCRIPTION_CONCATENATION_LENGTH` we'll
-     * concatenate it and return a shortened string with a link to an overlay to read the whole
-     * thing.
-     * @ref https://gist.github.com/anttiviljami/3cdefd6b5556d80426e66f131a42bef1
+     * If the description is longer than `self::DESCRIPTION_CONCATENATION_LENGTH` it's shortened (as plain text),
+     * with a button that opens the full description in a native `<dialog>` (see `assets/upgrades.js`).
      *
      * @param UpgradeModel $item A singular item (one full row's worth of data)
      * @return string
      */
     private function buildDescription(UpgradeModel $item): string
     {
-        if (mb_strlen($item->getDescription()) < self::DESCRIPTION_CONCATENATION_LENGTH) {
-            return $item->getDescription();
+        $description = $item->getDescription();
+        if (mb_strlen($description) < self::DESCRIPTION_CONCATENATION_LENGTH) {
+            return wp_kses_post($description);
         }
 
-        $dialog_id = sprintf('upgrade-task-dialog-%s', sanitize_title($item->getTitle()));
-        add_action('admin_footer', static function () use ($item, $dialog_id): void {
-            ?>
-            <div id="<?php echo sanitize_html_class($dialog_id); ?>" class="hidden" style="max-width:800px">
-                <h3><?php echo esc_html($item->getTitle()); ?></h3>
-                <?php echo wp_kses_post(wpautop($item->getDescription())); ?>
-            </div>
-            <?php
-        });
+        $dialog_id = sprintf('upgrade-task-dialog-%s', sanitize_html_class(sanitize_title($item->getTitle())));
 
         return sprintf(
-            '%s%s',
-            mb_substr(
-                $item->getDescription(),
+            '%1$s&hellip;<br>
+<button type="button" class="button-link open-upgrade-task-dialog" data-dialog="%2$s">%3$s</button>
+<dialog id="%2$s" class="upgrade-task-dialog" aria-labelledby="%2$s-title">
+    <h2 id="%2$s-title">%4$s</h2>
+    %5$s
+    <form method="dialog"><button type="submit" class="button">%6$s</button></form>
+</dialog>',
+            esc_html(mb_substr(
+                wp_strip_all_tags($description),
                 0,
                 self::DESCRIPTION_CONCATENATION_LENGTH - self::DESCRIPTION_ELLIPSIS_OFFSET
-            ),
-            sprintf(
-                '[&hellip;] <br><a href="javascript:void(0)" class="open-upgrade-task-dialog"
-data-id="#%1$s" title="%2$s">%2$s</a>',
-                sanitize_html_class($dialog_id),
-                esc_html__('FULL DESCRIPTION', 'wp-upgrade-task-runner')
-            )
+            )),
+            esc_attr($dialog_id),
+            esc_html__('Full description', 'wp-upgrade-task-runner'),
+            esc_html($item->getTitle()),
+            wp_kses_post(wpautop($description)),
+            esc_html__('Close', 'wp-upgrade-task-runner')
         );
     }
 }

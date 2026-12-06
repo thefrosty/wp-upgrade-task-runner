@@ -29,6 +29,8 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
   `AbstractTaskRunner::reportProgress($model, $message, $percent)`
   [#8](https://github.com/thefrosty/wp-upgrade-task-runner/issues/8).
 - `assets/upgrades.js` is plain JavaScript (no jQuery); it uses `fetch()` and the Heartbeat's `wp.hooks` actions.
+- Long task descriptions open in a native `<dialog>`; `assets/dialog.js` and the jQuery UI Dialog dependency are
+  removed. Descriptions are now escaped (`wp_kses_post()`; the shortened preview is plain text).
 
 ### Changed
 - Code updated to PHP 8.4: typed class constants, constructor property promotion, `readonly` properties,

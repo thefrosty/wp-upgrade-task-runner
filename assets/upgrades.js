@@ -165,10 +165,40 @@
   }
 
   /**
+   * Open a long description's `<dialog>`; close an open one when its backdrop is clicked.
+   * @param {MouseEvent} e
+   * @return {boolean} Whether the click was handled.
+   */
+  const handleDialogClick = (e) => {
+    const button = e.target.closest('.open-upgrade-task-dialog')
+    if (button) {
+      document.getElementById(button.dataset.dialog)?.showModal()
+      return true
+    }
+
+    // A click on the backdrop targets the dialog itself, outside its box.
+    if (e.target instanceof HTMLDialogElement && e.target.classList.contains('upgrade-task-dialog')) {
+      const rect = e.target.getBoundingClientRect()
+      const inside = e.clientX >= rect.left && e.clientX <= rect.right &&
+        e.clientY >= rect.top && e.clientY <= rect.bottom
+      if (!inside) {
+        e.target.close()
+      }
+      return true
+    }
+
+    return false
+  }
+
+  /**
    * Init.
    */
   const init = () => {
     document.addEventListener('click', (e) => {
+      if (handleDialogClick(e)) {
+        return
+      }
+
       const link = e.target.closest('a.wp-upgrade-task-runner-item')
       if (!link) {
         return
