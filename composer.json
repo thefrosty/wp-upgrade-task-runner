@@ -45,7 +45,7 @@
     "slevomat/coding-standard": "^8.18",
     "squizlabs/php_codesniffer": "^3.9",
     "thefrosty/wp-utilities-dev": "dev-main",
-    "wp-cli/wp-cli-bundle": "^2.4",
+    "wp-cli/wp-cli-bundle": "^3.0",
     "wp-coding-standards/wpcs": "^3.1",
     "wp-phpunit/wp-phpunit": "~7.1",
     "yoast/phpunit-polyfills": "^4.0"
