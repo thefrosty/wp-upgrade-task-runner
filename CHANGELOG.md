@@ -5,10 +5,14 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/)
 and this project adheres to [Semantic Versioning](http://semver.org/).
 
 ## Unreleased
+
+## [3.1.0] - 2026-12-08
 ### Changed
-- Requires `thefrosty/wp-utilities` `^4.4`.
+- Requires `thefrosty/wp-utilities` `^4.4` [#113](https://github.com/thefrosty/wp-upgrade-task-runner/pull/113).
 - WordPress.org auto-updates are now turned off too (`DisablePluginAutoUpdates`), alongside the update check: the
-  plugin is always installed with Composer, which manages its updates.
+  plugin is always installed with Composer, which manages its updates
+  [#113](https://github.com/thefrosty/wp-upgrade-task-runner/pull/113).
+- Dev: `wp-cli/wp-cli-bundle` `^3.0` [#112](https://github.com/thefrosty/wp-upgrade-task-runner/pull/112).
 
 ## [3.0.2] - 2026-12-06
 ### Fixed

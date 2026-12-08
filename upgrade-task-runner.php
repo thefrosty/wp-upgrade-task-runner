@@ -8,7 +8,7 @@ declare(strict_types=1);
  * Plugin Name: Upgrade Task Runner
  * Plugin URI: https://github.com/thefrosty/wp-upgrade-task-runner
  * Description: A WordPress plugin for developers to write custom migration tasks.
- * Version: 3.0.2
+ * Version: 3.1.0
  * Author: Austin Passy
  * Author URI: https://github.com/thefrosty
  * Requires at least: 6.9
@@ -19,7 +19,7 @@ declare(strict_types=1);
 namespace TheFrosty\WpUpgradeTaskRunner;
 
 const SLUG = 'wp-upgrade-task-runner';
-const VERSION = '3.0.2';
+const VERSION = '3.1.0';
 
 use TheFrosty\WpUpgradeTaskRunner\Cli\DispatchTasks;
 use TheFrosty\WpUpgradeTaskRunner\Upgrade\DbUpgrade;
