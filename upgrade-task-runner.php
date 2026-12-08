@@ -26,17 +26,28 @@ use TheFrosty\WpUpgradeTaskRunner\Upgrade\DbUpgrade;
 use TheFrosty\WpUpgradeTaskRunner\Upgrade\TaskCountCheck;
 use TheFrosty\WpUpgradeTaskRunner\Upgrade\WeeklyCleanup;
 use TheFrosty\WpUtilities\Plugin\PluginFactory;
+use TheFrosty\WpUtilities\Utils\Composer;
+use TheFrosty\WpUtilities\WpAdmin\DisablePluginAutoUpdates;
 use TheFrosty\WpUtilities\WpAdmin\DisablePluginUpdateCheck;
 use function add_action;
 use function class_exists;
 use function defined;
+use function is_readable;
 use const WP_CLI;
 
-$plugin = PluginFactory::create(SLUG);
+// A release zip bundles its dependencies; a Composer install is loaded by the site's own Composer autoloader.
+if (is_readable(__DIR__ . '/vendor/autoload.php')) {
+    require_once __DIR__ . '/vendor/autoload.php';
+}
+
+$plugin = PluginFactory::create(SLUG, __FILE__);
 $plugin->addServiceProvider(new ServiceProvider());
 $container = $plugin->getContainer();
+// Composer manages updates for a Composer install, so WordPress.org update checks & auto-updates are turned off.
+$is_composer_install = Composer::isComposerInstall($plugin);
 $plugin
-    ->add(new DisablePluginUpdateCheck())
+    ->addIfCondition(DisablePluginUpdateCheck::class, $is_composer_install)
+    ->addIfCondition(DisablePluginAutoUpdates::class, $is_composer_install)
     ->add($container->get(ServiceProvider::UPGRADE_PROVIDER))
     ->add($container->get(ServiceProvider::TASK_LOADER))
     ->add(new Heartbeat($container))

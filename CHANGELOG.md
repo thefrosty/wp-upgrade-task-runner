@@ -5,6 +5,11 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/)
 and this project adheres to [Semantic Versioning](http://semver.org/).
 
 ## Unreleased
+### Changed
+- Requires `thefrosty/wp-utilities` `^4.4`.
+- WordPress.org update checks & auto-updates are turned off only for a Composer install (detected with
+  wp-utilities' `Utils\Composer::isComposerInstall()`), instead of the update check always being off. A release zip
+  that bundles `vendor/autoload.php` now loads it, and is left to update normally.
 
 ## [3.0.2] - 2026-12-06
 ### Fixed
