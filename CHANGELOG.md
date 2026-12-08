@@ -5,6 +5,10 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/)
 and this project adheres to [Semantic Versioning](http://semver.org/).
 
 ## Unreleased
+### Changed
+- Requires `thefrosty/wp-utilities` `^4.4`.
+- WordPress.org auto-updates are now turned off too (`DisablePluginAutoUpdates`), alongside the update check: the
+  plugin is always installed with Composer, which manages its updates.
 
 ## [3.0.2] - 2026-12-06
 ### Fixed

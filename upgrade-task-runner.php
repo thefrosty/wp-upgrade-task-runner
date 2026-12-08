@@ -26,17 +26,20 @@ use TheFrosty\WpUpgradeTaskRunner\Upgrade\DbUpgrade;
 use TheFrosty\WpUpgradeTaskRunner\Upgrade\TaskCountCheck;
 use TheFrosty\WpUpgradeTaskRunner\Upgrade\WeeklyCleanup;
 use TheFrosty\WpUtilities\Plugin\PluginFactory;
+use TheFrosty\WpUtilities\WpAdmin\DisablePluginAutoUpdates;
 use TheFrosty\WpUtilities\WpAdmin\DisablePluginUpdateCheck;
 use function add_action;
 use function class_exists;
 use function defined;
 use const WP_CLI;
 
-$plugin = PluginFactory::create(SLUG);
+$plugin = PluginFactory::create(SLUG, __FILE__);
 $plugin->addServiceProvider(new ServiceProvider());
 $container = $plugin->getContainer();
+// Always installed with Composer (there's no release zip), which manages updates.
 $plugin
     ->add(new DisablePluginUpdateCheck())
+    ->add(new DisablePluginAutoUpdates())
     ->add($container->get(ServiceProvider::UPGRADE_PROVIDER))
     ->add($container->get(ServiceProvider::TASK_LOADER))
     ->add(new Heartbeat($container))
