@@ -44,10 +44,9 @@ $plugin = PluginFactory::create(SLUG, __FILE__);
 $plugin->addServiceProvider(new ServiceProvider());
 $container = $plugin->getContainer();
 // Composer manages updates for a Composer install, so WordPress.org update checks & auto-updates are turned off.
-$is_composer_install = Composer::isComposerInstall($plugin);
 $plugin
-    ->addIfCondition(DisablePluginUpdateCheck::class, $is_composer_install)
-    ->addIfCondition(DisablePluginAutoUpdates::class, $is_composer_install)
+    ->addIfCondition(DisablePluginUpdateCheck::class, Composer::isComposerInstall($plugin))
+    ->addIfCondition(DisablePluginAutoUpdates::class, Composer::isComposerInstall($plugin))
     ->add($container->get(ServiceProvider::UPGRADE_PROVIDER))
     ->add($container->get(ServiceProvider::TASK_LOADER))
     ->add(new Heartbeat($container))
