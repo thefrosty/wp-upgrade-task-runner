@@ -36,17 +36,13 @@
     "thefrosty/wp-utilities": "^4.4"
   },
   "require-dev": {
-    "dealerdirect/phpcodesniffer-composer-installer": "^1.0.0",
     "ext-simplexml": "*",
-    "phpcompatibility/php-compatibility": "^9.3",
     "phpunit/phpunit": "^11.1",
     "rector/rector": "^2.8",
     "roots/wordpress": "~7.1",
-    "slevomat/coding-standard": "^8.18",
-    "squizlabs/php_codesniffer": "^3.9",
+    "thefrosty/coding-standard": "dev-main",
     "thefrosty/wp-utilities-dev": "dev-main",
     "wp-cli/wp-cli-bundle": "^3.0",
-    "wp-coding-standards/wpcs": "^3.1",
     "wp-phpunit/wp-phpunit": "~7.1",
     "yoast/phpunit-polyfills": "^4.0"
   },

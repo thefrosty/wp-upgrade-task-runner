@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace TheFrosty\WpUpgradeTaskRunner\Models;
 
+use DateTime;
 use DateTimeInterface;
 use TheFrosty\WpUpgradeTaskRunner\Api\TaskRunnerInterface;
 
@@ -29,7 +30,7 @@ interface UpgradeModelInterface
      *
      * @return \DateTime
      */
-    public function getDate(): \DateTime;
+    public function getDate(): DateTime;
 
     /**
      * Sets the date the upgrade was created (not run). When passing the value from the array, use a
@@ -38,7 +39,7 @@ interface UpgradeModelInterface
      * @param \DateTime $date Date in the format of a string value that the `AbstractBaseModel` will convert
      *      into a DateTime object, or a DateTime object.
      */
-    public function setDate(\DateTime $date): void;
+    public function setDate(DateTime $date): void;
 
     /**
      * Get the title of the migration/upgrade.

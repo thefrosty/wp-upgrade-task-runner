@@ -6,6 +6,10 @@ namespace TheFrosty\WpUpgradeTaskRunner\Tasks;
 
 use TheFrosty\WpUpgradeTaskRunner\Api\AbstractTaskRunner;
 use TheFrosty\WpUpgradeTaskRunner\Models\UpgradeModel;
+use function error_log;
+use function intdiv;
+use function sleep;
+use function sprintf;
 
 /**
  * Class ExampleMigrationTask
@@ -32,11 +36,11 @@ class ExampleMigrationTask extends AbstractTaskRunner
      */
     public function dispatch(UpgradeModel $model): void
     {
-        \error_log(\sprintf('[Migration] %s is running...', self::class));
+        error_log(sprintf('[Migration] %s is running...', self::class));
         $this->longRunningTask($model);
         $this->clearScheduledEvent(static::class, $model);
         $this->complete($model);
-        \error_log(\sprintf('[Migration] %s completed successfully.', self::class));
+        error_log(sprintf('[Migration] %s completed successfully.', self::class));
     }
 
     /**
@@ -49,10 +53,10 @@ class ExampleMigrationTask extends AbstractTaskRunner
         for ($step = 1; $step <= self::STEPS; $step++) {
             $this->reportProgress(
                 $model,
-                \sprintf('Step %d of %d', $step, self::STEPS),
-                \intdiv(($step - 1) * self::PERCENT, self::STEPS)
+                sprintf('Step %d of %d', $step, self::STEPS),
+                intdiv(($step - 1) * self::PERCENT, self::STEPS)
             );
-            \sleep(self::STEP_SECONDS);
+            sleep(self::STEP_SECONDS);
         }
     }
 }

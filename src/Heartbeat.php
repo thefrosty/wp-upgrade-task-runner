@@ -34,6 +34,25 @@ class Heartbeat extends AbstractContainerProvider
     public const string FIELD_PERCENT = 'percent';
 
     /**
+     * Get a task's state for the response.
+     * @param UpgradeModel $model
+     * @return array{status: string, label: string, icon: string, message: string, percent: int|null}
+     */
+    public static function getState(UpgradeModel $model): array
+    {
+        $status = TaskStatus::fromModel($model);
+        $progress = $status === TaskStatus::Running ? TaskProgress::get($model) : null;
+
+        return [
+            self::FIELD_STATUS => $status->value,
+            self::FIELD_LABEL => wp_strip_all_tags($status->getLabel()),
+            self::FIELD_ICON => $status->getIcon(),
+            self::FIELD_MESSAGE => wp_strip_all_tags((string)($progress[TaskProgress::FIELD_MESSAGE] ?? '')),
+            self::FIELD_PERCENT => $progress[TaskProgress::FIELD_PERCENT] ?? null,
+        ];
+    }
+
+    /**
      * Add class hooks.
      */
     public function addHooks(): void
@@ -76,24 +95,5 @@ class Heartbeat extends AbstractContainerProvider
         $response[self::DATA_KEY] = $states;
 
         return $response;
-    }
-
-    /**
-     * Get a task's state for the response.
-     * @param UpgradeModel $model
-     * @return array{status: string, label: string, icon: string, message: string, percent: int|null}
-     */
-    public static function getState(UpgradeModel $model): array
-    {
-        $status = TaskStatus::fromModel($model);
-        $progress = $status === TaskStatus::Running ? TaskProgress::get($model) : null;
-
-        return [
-            self::FIELD_STATUS => $status->value,
-            self::FIELD_LABEL => wp_strip_all_tags($status->getLabel()),
-            self::FIELD_ICON => $status->getIcon(),
-            self::FIELD_MESSAGE => wp_strip_all_tags((string)($progress[TaskProgress::FIELD_MESSAGE] ?? '')),
-            self::FIELD_PERCENT => $progress[TaskProgress::FIELD_PERCENT] ?? null,
-        ];
     }
 }
