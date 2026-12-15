@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use TheFrosty\WpUpgradeTaskRunner\Upgrade;
+use const TheFrosty\WpUpgradeTaskRunner\VERSION;
 
 /**
  * Upgrade object.
@@ -18,7 +19,7 @@ $list_table = $this->getListTable();
 <div class="wrap">
     <h2>
         <?php esc_html_e('Data Migration &amp; Upgrade Tasks', 'wp-upgrade-task-runner'); ?>
-        &nbsp;<small style="font-size: 50%">v. <?php echo esc_html(\TheFrosty\WpUpgradeTaskRunner\VERSION); ?></small>
+        &nbsp;<small style="font-size: 50%">v. <?php echo esc_html(VERSION); ?></small>
     </h2>
     <p class="description">
         <?php esc_html_e('The registered tasks are created by developers to run data migrations or upgrades

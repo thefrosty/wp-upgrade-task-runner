@@ -186,6 +186,21 @@ class TaskLoader implements IteratorAggregate, WpHooksInterface
     }
 
     /**
+     * Dispatch a task, tracked as running in `TaskProgress` (cleared even when the task throws).
+     * @param TaskRunnerInterface $task_runner
+     * @param UpgradeModel $model
+     */
+    private static function dispatchTask(TaskRunnerInterface $task_runner, UpgradeModel $model): void
+    {
+        TaskProgress::start($model);
+        try {
+            $task_runner->dispatch($model);
+        } finally {
+            TaskProgress::clear($model);
+        }
+    }
+
+    /**
      * Helper to get the tasks as an array of UpgradeModel fields, to avoid setting new tasks manually.
      * @return array<int, array<string, mixed>>
      */
@@ -200,20 +215,5 @@ class TaskLoader implements IteratorAggregate, WpHooksInterface
             ],
             $this->tasks
         );
-    }
-
-    /**
-     * Dispatch a task, tracked as running in `TaskProgress` (cleared even when the task throws).
-     * @param TaskRunnerInterface $task_runner
-     * @param UpgradeModel $model
-     */
-    private static function dispatchTask(TaskRunnerInterface $task_runner, UpgradeModel $model): void
-    {
-        TaskProgress::start($model);
-        try {
-            $task_runner->dispatch($model);
-        } finally {
-            TaskProgress::clear($model);
-        }
     }
 }

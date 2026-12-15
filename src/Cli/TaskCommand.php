@@ -7,11 +7,11 @@ namespace TheFrosty\WpUpgradeTaskRunner\Cli;
 use DateTimeImmutable;
 use DateTimeInterface;
 use DateTimeZone;
-use Exception;
 use TheFrosty\WpUpgradeTaskRunner\Models\TaskStatus;
 use TheFrosty\WpUpgradeTaskRunner\Models\UpgradeModel;
 use TheFrosty\WpUpgradeTaskRunner\Option;
 use TheFrosty\WpUpgradeTaskRunner\Tasks\TaskLoader;
+use Throwable;
 use WP_CLI;
 use WP_User;
 use function absint;
@@ -256,7 +256,7 @@ final class TaskCommand
 
         try {
             return new DateTimeImmutable($date, new DateTimeZone('UTC'))->format(DateTimeInterface::ATOM);
-        } catch (Exception) {
+        } catch (Throwable) {
             return $date;
         }
     }

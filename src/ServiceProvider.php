@@ -7,6 +7,7 @@ namespace TheFrosty\WpUpgradeTaskRunner;
 use Psr\Container\ContainerInterface;
 use TheFrosty\WpUpgradeTaskRunner\Tasks\TaskLoader;
 use TheFrosty\WpUtilities\Plugin\DefaultServiceProvider;
+use function dirname;
 
 /**
  * Class ServiceProvider
@@ -43,6 +44,6 @@ class ServiceProvider extends DefaultServiceProvider
      */
     protected function getViewPaths(): array
     {
-        return [\dirname(__DIR__) . '/views/'];
+        return [dirname(__DIR__) . '/views/'];
     }
 }
