@@ -5,6 +5,10 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/)
 and this project adheres to [Semantic Versioning](http://semver.org/).
 
 ## Unreleased
+### Fixed
+- CLI: `wp upgrade-task-runner run` no longer declares its own `--user` option, which WP-CLI warned conflicts with
+  its global `--user`. The global option already sets the current user, so `--user=1` works as before (and now
+  also accepts a login or email); the task is saved as run by the current user.
 
 ## [3.1.0] - 2026-12-08
 ### Changed

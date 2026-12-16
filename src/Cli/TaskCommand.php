@@ -20,6 +20,7 @@ use function array_map;
 use function array_values;
 use function count;
 use function esc_html__;
+use function get_current_user_id;
 use function get_user_by;
 use function is_array;
 use function is_string;
@@ -65,7 +66,6 @@ final class TaskCommand
     private const string FLAG_FORMAT = 'format';
     private const string FLAG_STATUS = 'status';
     private const string FLAG_TASK = 'task';
-    private const string FLAG_USER = 'user';
     private const string FORMAT_TABLE = 'table';
     private const string NOT_AVAILABLE = '';
 
@@ -85,18 +85,14 @@ final class TaskCommand
      * [--task=<class>]
      * : Only run this registered task (its fully qualified class name).
      *
-     * [--user=<id>]
-     * : The user ID to associate with running the task(s).
-     * ---
-     * default: 0
-     * ---
+     * The task(s) are saved as run by the current user: pass WP-CLI's global `--user=<id|login|email>` to set it.
      *
      * ## EXAMPLES
      *
      *     # Run all pending tasks.
      *     $ wp upgrade-task-runner run
      *
-     *     # Run one task, as user 1.
+     *     # Run one task, as user 1 (WP-CLI's global `--user`).
      *     $ wp upgrade-task-runner run --task='Project\Tasks\SomeTask' --user=1
      *
      * @param array $args Positional arguments (unused).
@@ -116,7 +112,7 @@ final class TaskCommand
         foreach ($fields as $field) {
             $option_key = Option::getOptionKey($field);
             if (empty(Option::getOptions()[$option_key]) && ($task_key === null || $option_key === $task_key)) {
-                $field->setUserId(absint(get_flag_value($assoc_args, self::FLAG_USER, 0)));
+                $field->setUserId(get_current_user_id());
                 $field->getTaskRunner()->dispatch($field);
                 $run[] = $field->getTaskRunner()::class;
             }
