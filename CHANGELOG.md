@@ -5,10 +5,20 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/)
 and this project adheres to [Semantic Versioning](http://semver.org/).
 
 ## Unreleased
+
+## [3.1.1] - 2026-12-16
 ### Fixed
 - CLI: `wp upgrade-task-runner run` no longer declares its own `--user` option, which WP-CLI warned conflicts with
   its global `--user`. The task is saved as run by the user passed with the global `--user` (resolved with
-  WP-CLI's user fetcher, so it now also accepts a login or email), or by `0` without it, as before.
+  WP-CLI's user fetcher, so it now also accepts a login or email), or by `0` without it, as before
+  [#118](https://github.com/thefrosty/wp-upgrade-task-runner/pull/118).
+
+### Changed
+- Dev: PHPCS uses the shared `TheFrostyCodingStandard` (`thefrosty/coding-standard`), replacing the repo's own
+  ruleset and its individual sniff dependencies, and the code is fixed to pass it
+  [#115](https://github.com/thefrosty/wp-upgrade-task-runner/pull/115),
+  [#116](https://github.com/thefrosty/wp-upgrade-task-runner/pull/116). The only runtime change: `wp
+  upgrade-task-runner list` catches any `Throwable` (not just `Exception`) when parsing a saved completed date.
 
 ## [3.1.0] - 2026-12-08
 ### Changed
