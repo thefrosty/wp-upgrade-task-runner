@@ -13,6 +13,7 @@ use TheFrosty\WpUpgradeTaskRunner\Option;
 use TheFrosty\WpUpgradeTaskRunner\Tasks\TaskLoader;
 use Throwable;
 use WP_CLI;
+use WP_CLI\Fetchers\User as UserFetcher;
 use WP_User;
 use function absint;
 use function array_filter;
@@ -22,6 +23,7 @@ use function count;
 use function esc_html__;
 use function get_user_by;
 use function is_array;
+use function is_int;
 use function is_string;
 use function sanitize_title_with_dashes;
 use function sprintf;
@@ -60,12 +62,12 @@ final class TaskCommand
         self::FIELD_COMPLETED,
         self::FIELD_USER,
     ];
+    private const string CONFIG_USER = 'user';
     private const string DATE_FORMAT = 'Y-m-d';
     private const string FLAG_FIELDS = 'fields';
     private const string FLAG_FORMAT = 'format';
     private const string FLAG_STATUS = 'status';
     private const string FLAG_TASK = 'task';
-    private const string FLAG_USER = 'user';
     private const string FORMAT_TABLE = 'table';
     private const string NOT_AVAILABLE = '';
 
@@ -85,18 +87,15 @@ final class TaskCommand
      * [--task=<class>]
      * : Only run this registered task (its fully qualified class name).
      *
-     * [--user=<id>]
-     * : The user ID to associate with running the task(s).
-     * ---
-     * default: 0
-     * ---
+     * The task(s) are saved as run by the user passed with WP-CLI's global `--user=<id|login|email>`, or by no user
+     * (`0`) without it.
      *
      * ## EXAMPLES
      *
      *     # Run all pending tasks.
      *     $ wp upgrade-task-runner run
      *
-     *     # Run one task, as user 1.
+     *     # Run one task, as user 1 (WP-CLI's global `--user`).
      *     $ wp upgrade-task-runner run --task='Project\Tasks\SomeTask' --user=1
      *
      * @param array $args Positional arguments (unused).
@@ -110,13 +109,14 @@ final class TaskCommand
         $task = is_string($task) && $task !== '' ? $task : null;
         $task_key = $task !== null ? sanitize_title_with_dashes(str_replace('\\', '-', $task)) : null;
         $fields = $this->getFields();
+        $user_id = $this->getUserId();
         $run = [];
 
         $progress = make_progress_bar(esc_html__('Running Tasks', 'wp-upgrade-task-runner'), count($fields));
         foreach ($fields as $field) {
             $option_key = Option::getOptionKey($field);
             if (empty(Option::getOptions()[$option_key]) && ($task_key === null || $option_key === $task_key)) {
-                $field->setUserId(absint(get_flag_value($assoc_args, self::FLAG_USER, 0)));
+                $field->setUserId($user_id);
                 $field->getTaskRunner()->dispatch($field);
                 $run[] = $field->getTaskRunner()::class;
             }
@@ -206,6 +206,25 @@ final class TaskCommand
             $items,
             get_flag_value($assoc_args, self::FLAG_FIELDS, self::DEFAULT_FIELDS)
         );
+    }
+
+    /**
+     * The ID of the user passed with WP-CLI's global `--user=<id|login|email>`, or `0` when it isn't passed.
+     * CLI requests have no logged-in user, so the global option is read explicitly rather than relying on the
+     * current user; WP-CLI has already rejected a `--user` that matches no user before the command runs.
+     * @return int
+     */
+    private function getUserId(): int
+    {
+        // Every global is in WP-CLI's config (`null` when not passed), so this doesn't warn "Unknown config option".
+        $user = WP_CLI::get_config(self::CONFIG_USER);
+        if (!is_string($user) && !is_int($user)) {
+            return 0;
+        }
+
+        $user = new UserFetcher()->get($user);
+
+        return $user instanceof WP_User ? $user->ID : 0;
     }
 
     /**
