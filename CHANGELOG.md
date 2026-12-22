@@ -5,6 +5,9 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/)
 and this project adheres to [Semantic Versioning](http://semver.org/).
 
 ## Unreleased
+### Changed
+- `symfony/http-foundation` is no longer required directly, `thefrosty/wp-utilities` brings it
+  [#125](https://github.com/thefrosty/wp-upgrade-task-runner/pull/125).
 
 ## [3.1.1] - 2026-12-16
 ### Fixed
