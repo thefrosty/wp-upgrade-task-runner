@@ -102,6 +102,7 @@ the `ExampleMigrationTask`).
 Run all registered tasks (not already run): `$ wp upgrade-task-runner run`.
 
      [--task=<class>] : Only run this registered task (its fully qualified class name).
+                        Omit the option to run all pending tasks. An empty value is an error.
      --user=<id|login|email> : WP-CLI's global option; the task(s) are saved as run by this user. Default: 0.
 
 #### List tasks

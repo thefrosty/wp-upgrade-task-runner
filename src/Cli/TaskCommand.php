@@ -87,6 +87,7 @@ final class TaskCommand
      *
      * [--task=<class>]
      * : Only run this registered task (its fully qualified class name).
+     *   Omit the option to run all pending tasks. An empty value is an error.
      *
      * The task(s) are saved as run by the user passed with WP-CLI's global `--user=<id|login|email>`, or by no user
      * (`0`) without it.
@@ -107,8 +108,10 @@ final class TaskCommand
     public function run(array $args, array $assoc_args): void
     {
         $task = get_flag_value($assoc_args, self::FLAG_TASK);
+        $task = is_string($task) ? trim($task) : $task;
+
         // An empty shell variable in --task="$TASK" must not select every pending migration.
-        if ($task !== null && (!is_string($task) || trim($task) === '')) {
+        if ($task !== null && (!is_string($task) || $task === '')) {
             WP_CLI::error('Provide a task class with --task or omit the option to run all pending tasks.');
 
             return;
