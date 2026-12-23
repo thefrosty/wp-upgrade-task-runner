@@ -5,6 +5,11 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/)
 and this project adheres to [Semantic Versioning](http://semver.org/).
 
 ## Unreleased
+### Fixed
+- CLI: `wp upgrade-task-runner run` rejects an empty `--task` value or `--no-task` instead of running
+  every pending task. Surrounding whitespace is trimmed from the class name
+  [#126](https://github.com/thefrosty/wp-upgrade-task-runner/pull/126).
+
 ### Changed
 - `symfony/http-foundation` is no longer required directly, `thefrosty/wp-utilities` brings it
   [#125](https://github.com/thefrosty/wp-upgrade-task-runner/pull/125).
