@@ -4,7 +4,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](http://keepachangelog.com/)
 and this project adheres to [Semantic Versioning](http://semver.org/).
 
-## Unreleased
+## [3.1.2] - 2026-12-23
 ### Fixed
 - CLI: `wp upgrade-task-runner run` rejects an empty `--task` value or `--no-task` instead of running
   every pending task. Surrounding whitespace is trimmed from the class name
@@ -13,6 +13,8 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 ### Changed
 - `symfony/http-foundation` is no longer required directly, `thefrosty/wp-utilities` brings it
   [#125](https://github.com/thefrosty/wp-upgrade-task-runner/pull/125).
+- Dev: the coverage check comes from `thefrosty/wp-utilities-dev`
+  [#127](https://github.com/thefrosty/wp-upgrade-task-runner/pull/127).
 
 ## [3.1.1] - 2026-12-16
 ### Fixed
