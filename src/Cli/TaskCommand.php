@@ -28,6 +28,7 @@ use function is_string;
 use function sanitize_title_with_dashes;
 use function sprintf;
 use function str_replace;
+use function trim;
 use function WP_CLI\Utils\format_items;
 use function WP_CLI\Utils\get_flag_value;
 use function WP_CLI\Utils\make_progress_bar;
@@ -106,7 +107,12 @@ final class TaskCommand
     public function run(array $args, array $assoc_args): void
     {
         $task = get_flag_value($assoc_args, self::FLAG_TASK);
-        $task = is_string($task) && $task !== '' ? $task : null;
+        // An empty shell variable in --task="$TASK" must not select every pending migration.
+        if ($task !== null && (!is_string($task) || trim($task) === '')) {
+            WP_CLI::error('Provide a task class with --task or omit the option to run all pending tasks.');
+
+            return;
+        }
         $task_key = $task !== null ? sanitize_title_with_dashes(str_replace('\\', '-', $task)) : null;
         $fields = $this->getFields();
         $user_id = $this->getUserId();
