@@ -1,0 +1,20 @@
+name: Changelog
+
+# A release's pull request needs its changes in CHANGELOG.md: the store shows them, not GitHub's generated release notes.
+# Branches that aren't named release/<version> pass.
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  changelog:
+    name: Changelog
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Check that CHANGELOG.md has the version's changes
+        uses: thefrosty/wp-utilities-dev/actions/changelog@main
